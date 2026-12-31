@@ -18,7 +18,7 @@ $dir = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '0/send/draft/hello';
 
     <h1>file-mail compose</h1>
     <p>Target message-directory: <code><?php echo htmlspecialchars($dir, ENT_QUOTES); ?></code>
-        (<a href="/mclient/clients/<?php echo htmlspecialchars($dir, ENT_QUOTES); ?>">view</a>)</p>
+        (<a href="/mclient/scripts/client/mdisplay.php?dir=<?php echo urlencode($dir); ?>">view</a>)</p>
 
     <section id="ptt" style="margin: 1em 0;">
         <input id="ptt-name" type="text" placeholder="ptt-YYYYMMDD-HHMMSS.mp3" style="width: 22em;">

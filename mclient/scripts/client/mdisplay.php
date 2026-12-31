@@ -1,0 +1,76 @@
+<?php
+// file-mail message viewer — server-agnostic (no rewrite): uses ?dir=
+$rel = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '';
+
+$base = dirname(__DIR__, 2) . '/clients'; // <repo>/mclient/clients
+$realBase = realpath($base);
+$realDir = ($rel === '') ? $realBase : realpath($base . '/' . $rel);
+if ($realBase === false || $realDir === false || strpos($realDir . '/', $realBase . '/') !== 0) {
+    $realDir = $realBase; // invalid dir → fall back to the mail root
+    $rel = '';
+}
+
+$urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
+?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>message-display</title>
+    <base href="<?php echo htmlspecialchars($urlPath, ENT_QUOTES); ?>">
+</head>
+
+<body>
+
+    <h1>message-display</h1>
+    <p>This script is used to list and process files in a specific directory.</p>
+
+    <p>Current directory: <?php echo htmlspecialchars($rel, ENT_QUOTES); ?></p>
+
+    <ul>
+        <?php
+
+        $files = scandir($realDir);
+        $files = array_diff($files, array('.', '..'));
+        if (empty($files)) {
+            echo "No files found in the directory.";
+        } else {
+            foreach ($files as $file) {
+                $filePath = $realDir . '/' . $file;
+                if (is_file($filePath)) {
+                    echo "<li><a href='" . htmlspecialchars($file, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a></li>\n";
+                } else if (is_dir($filePath)) {
+                    $subRel = ($rel === '') ? $file : $rel . '/' . $file;
+                    $href = '/mclient/scripts/client/mdisplay.php?dir=' . urlencode($subRel);
+                    echo "<li><a href='" . htmlspecialchars($href, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a> (Directory)</li>\n";
+                } else {
+                    echo htmlspecialchars($file, ENT_QUOTES) . " is not a valid file.\n";
+                }
+            }
+        }
+        ?>
+    </ul>
+
+    <?php
+    $md_files = array_filter($files, function ($file) {
+        return pathinfo($file, PATHINFO_EXTENSION) === 'md';
+    });
+    if (!empty($md_files)) {
+        echo "<h3>Markdown Files</h3><ul>";
+        echo "<script src='https://arkenidar.com/app/lib/html-markdown/markdown.js'></script>";
+        foreach ($md_files as $md_file) {
+            echo "<li><a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>\n";
+            echo "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "'></div>\n";
+            echo "</li>\n";
+        }
+        echo "</ul>";
+    } else {
+        echo "<p>No Markdown files found in the directory.</p>";
+    }
+    ?>
+
+</body>
+
+</html>

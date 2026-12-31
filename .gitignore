@@ -1,5 +1,6 @@
 # Uploaded / dynamic mail content — keep out of git.
 # (Tracked seed/demo files remain tracked; these patterns only affect new files.)
+config.php
 mclient/clients/*/send/draft/*
 mclient/clients/*/send/sent/*
 mclient/clients/*/receive/incoming/*

@@ -4,7 +4,7 @@
  *
  * Accepts a file (multipart field 'file') and saves it into the
  * message-directory given by $_POST['dir'] (relative to the mail tree root).
- * Protected by HTTP Basic Auth (see the .htaccess next to this file).
+ * Protected by HTTP Basic Auth — see auth.php.
  *
  * Optional inputs:
  *   $_POST['name']     desired target filename (defaults to the uploaded name)
@@ -26,6 +26,9 @@ function fail(int $status, string $message): void {
     echo json_encode(['ok' => false, 'error' => $message]);
     exit;
 }
+
+require_once __DIR__ . '/auth.php';
+file_mail_require_auth();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail(405, 'POST only');

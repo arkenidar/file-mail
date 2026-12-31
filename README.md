@@ -3,8 +3,7 @@
 > "files + mail = mail-file'd"
 
 A mail system where a **message is a directory of files** — instead of a text
-body, you mail files (text, images, audio, …). Client/server over PHP +
-`.htaccess`.
+body, you mail files (text, images, audio, …). Client/server over PHP + Apache.
 
 Live demo: https://workerbase.org/mclient/clients/0/send/draft/hello/
 
@@ -32,15 +31,16 @@ mserver/                 # the mail server (p2p relay)
     upload.php           # (stub) server-side upload
     download.php         # (stub) server-side download
 scripts/                 # ops/admin scripts
+  install.sh             # one-time setup (.htpasswd + Apache vhost snippet)
   htpasswd-user.sh       # manage Basic-Auth users (.htpasswd)
 mail-file.md             # original design notes
 ```
 
 ## Message directory
 
-Each mail is a folder of files. `mdisplay.php` (served per-directory via
-`.htaccess`) lists the files in the current directory and renders Markdown files
-in place. This page is kept as-is.
+Each mail is a folder of files. `mdisplay.php` (served per-directory via the
+Apache vhost rewrite) lists the files in the current directory and renders
+Markdown files in place. This page is kept as-is.
 
 ## Compose / Upload
 
@@ -98,7 +98,7 @@ Responses:
 
 Reads are public. **Uploads require HTTP Basic Auth.**
 
-- Protected by `mclient/scripts/client/.htaccess` (`<Files "upload.php">`).
+- Protected by the Apache vhost (`<Directory>` + `<Files "upload.php">`).
 - Credentials live in `/var/www/workerbase.org/.htpasswd` (outside the docroot,
   not tracked in this repo).
 
@@ -115,7 +115,7 @@ the session.
 
 ## Requirements
 
-- PHP 8.x, Apache with `mod_php` and `AllowOverride All`.
+- PHP 8.x, Apache with `mod_php` and `mod_rewrite`.
 - HTTPS — `getUserMedia`/microphone requires a secure context.
 
 ## Installation
@@ -126,14 +126,14 @@ per-deployment setup:
 1. Clone the repo.
 2. Point Apache's `DocumentRoot` at a directory containing a symlink
    `mclient -> <repo>/mclient`.
-3. Run the installer (writes the absolute `AuthUserFile` path and creates the
-   `.htpasswd`):
+3. Run the installer (creates the `.htpasswd` and prints the Apache vhost
+   snippet):
    ```bash
    sudo scripts/install.sh
    ```
-4. Add a user: `sudo scripts/htpasswd-user.sh <username>`.
-5. Ensure the vhost `<Directory>` block for the repo allows `.htaccess`
-   (`AllowOverride All`), then reload Apache (`systemctl reload apache2`).
+4. Add the printed `<Directory>` blocks to your vhost and reload Apache
+   (`systemctl reload apache2`).
+5. Add a user: `sudo scripts/htpasswd-user.sh <username>`.
 
 ## Deploy layout (this VPS)
 
@@ -143,19 +143,28 @@ per-deployment setup:
 /var/www/workerbase.org/.htpasswd      # Basic-Auth credentials (not in repo)
 ```
 
-The Apache vhost must allow `.htaccess` for both the docroot and the real
-symlink target:
+The Apache vhost needs these two blocks (no `.htaccess` files are used):
 
 ```apache
-<Directory /var/www/workerbase.org/public_html>
-    AllowOverride All
-    Require all granted
+# message directory viewer (rewrite dir -> mdisplay.php)
+<Directory /var/www/workerbase.org/public_html/mclient/clients/0/send>
+    RewriteEngine on
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_FILENAME}/index.php !-f
+    RewriteCond %{REQUEST_FILENAME}/index.html !-f
+    RewriteRule (.*) mdisplay.php
 </Directory>
 
-<Directory /var/www/workerbase.org/gh/file-mail>
-    Options FollowSymLinks
-    AllowOverride All
-    Require all granted
+# upload endpoint (Basic Auth + size limits)
+<Directory /var/www/workerbase.org/public_html/mclient/scripts/client>
+    <Files "upload.php">
+        AuthType Basic
+        AuthName "file-mail upload"
+        AuthUserFile /var/www/workerbase.org/.htpasswd
+        Require valid-user
+    </Files>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 100M
 </Directory>
 ```
 

@@ -2,7 +2,7 @@
 #
 # file-mail installer — one-time per-deployment setup.
 #   1) creates the .htpasswd file (empty) outside the docroot
-#   2) writes the absolute AuthUserFile path into the upload .htaccess
+#   2) prints the Apache vhost snippet (message-view rewrite + upload auth/limits)
 #
 set -euo pipefail
 
@@ -11,14 +11,15 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"   # <repo>/scripts
-REPO_DIR="$(dirname "$SCRIPT_DIR")"              # <repo>
-HTPASSWD_FILE="$(readlink -f "${FILE_MAIL_HTPASSWD:-$SCRIPT_DIR/../../../.htpasswd}")"
-HTACCESS="$REPO_DIR/mclient/scripts/client/.htaccess"
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"        # <repo>/scripts
+REPO_DIR="$(dirname "$SCRIPT_DIR")"                   # <repo>
+SITE_ROOT="$(readlink -f "$SCRIPT_DIR/../../..")"     # <site-root>
+DOCROOT="$SITE_ROOT/public_html"                      # docroot (contains the mclient symlink)
+HTPASSWD_FILE="$(readlink -f "${FILE_MAIL_HTPASSWD:-$SITE_ROOT/.htpasswd}")"
 
 echo "repo:      $REPO_DIR"
+echo "docroot:   $DOCROOT"
 echo "htpasswd:  $HTPASSWD_FILE"
-echo "htaccess:  $HTACCESS"
 echo
 
 # 1) create the .htpasswd file if missing
@@ -29,23 +30,31 @@ fi
 chown www-data:www-data "$HTPASSWD_FILE"
 chmod 640 "$HTPASSWD_FILE"
 
-# 2) set AuthUserFile in the upload .htaccess
-if grep -qE '^[[:space:]]*AuthUserFile[[:space:]]' "$HTACCESS"; then
-    sed -i -E "s|^([[:space:]]*AuthUserFile[[:space:]]+).*|\1$HTPASSWD_FILE|" "$HTACCESS"
-else
-    printf '\nAuthUserFile %s\n' "$HTPASSWD_FILE" >> "$HTACCESS"
-fi
-echo "AuthUserFile set to: $HTPASSWD_FILE"
-echo
+# 2) print the Apache vhost snippet
+cat <<EOF
+Add this to your Apache vhost (DocumentRoot = $DOCROOT):
 
-cat <<'EOF'
-Next steps:
-  1. Ensure the Apache vhost allows .htaccess for the repo location, e.g.:
-       <Directory /path/to/gh/file-mail>
-           Options FollowSymLinks
-           AllowOverride All
-           Require all granted
-       </Directory>
-  2. Reload Apache:  systemctl reload apache2
-  3. Add a user:     scripts/htpasswd-user.sh <username>
+# file-mail — message directory viewer (rewrite dir -> mdisplay.php)
+<Directory $DOCROOT/mclient/clients/0/send>
+    RewriteEngine on
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_FILENAME}/index.php !-f
+    RewriteCond %{REQUEST_FILENAME}/index.html !-f
+    RewriteRule (.*) mdisplay.php
+</Directory>
+
+# file-mail — upload endpoint (Basic Auth + size limits)
+<Directory $DOCROOT/mclient/scripts/client>
+    <Files "upload.php">
+        AuthType Basic
+        AuthName "file-mail upload"
+        AuthUserFile $HTPASSWD_FILE
+        Require valid-user
+    </Files>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 100M
+</Directory>
+
+Then reload Apache (systemctl reload apache2) and add a user:
+    scripts/htpasswd-user.sh <username>
 EOF

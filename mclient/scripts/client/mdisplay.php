@@ -24,6 +24,16 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>message-display</title>
     <base href="<?php echo htmlspecialchars($urlPath, ENT_QUOTES); ?>">
+    <style>
+        li.new { background: #d4edda; }
+        li.updated { background: #fff3cd; }
+        li.removed { opacity: .4; text-decoration: line-through; }
+        .badge { margin-left: .5em; font-size: .8em; font-weight: bold; }
+        .badge.new { color: #155724; }
+        .badge.updated { color: #856404; }
+        .badge.removed { color: #721c24; }
+        #poll-status { color: #333; font-size: .9em; min-height: 1.2em; }
+    </style>
 </head>
 
 <body>
@@ -34,7 +44,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     <p>Current directory: <code><?php echo htmlspecialchars($rel, ENT_QUOTES); ?></code>
         (<a href="/mclient/scripts/client/mcompose.php?dir=<?php echo htmlspecialchars($rel, ENT_QUOTES); ?>">compose</a>)</p>
 
-    <ul>
+    <ul id="file-list">
         <?php
 
         $files = scandir($realDir);
@@ -53,7 +63,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                 $filePath = $realDir . '/' . $file;
                 if (is_file($filePath)) {
                     $v = filemtime($filePath);
-                    echo "<li><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a></li>\n";
+                    echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "'><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
                     $href = '/mclient/scripts/client/mdisplay.php?dir=' . $subRel;
@@ -65,6 +75,8 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         }
         ?>
     </ul>
+
+    <p id="poll-status" aria-live="polite"></p>
 
     <?php
     $md_files = array_filter($files, function ($file) {
@@ -88,8 +100,8 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     <script>
     window.__fileMailMtimes = <?php echo json_encode($mtimeMap, JSON_UNESCAPED_SLASHES); ?>;
     (function () {
-        var mtimes = window.__fileMailMtimes || {};
         function bust(node) {
+            var mtimes = window.__fileMailMtimes || {};
             ['href', 'src'].forEach(function (attr) {
                 Array.prototype.forEach.call(node.querySelectorAll('[' + attr + ']'), function (el) {
                     var v = el.getAttribute(attr) || '';
@@ -111,6 +123,106 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         });
         mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
         document.querySelectorAll('.markdown-to-html').forEach(bust);
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var ul = document.getElementById('file-list');
+        var status = document.getElementById('poll-status');
+        var dir = <?php echo json_encode($rel); ?>;
+        var prev = {};
+        Object.keys(window.__fileMailMtimes || {}).forEach(function (name) {
+            prev[name] = window.__fileMailMtimes[name];
+        });
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, function (c) {
+                return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+            });
+        }
+        function badge(li, text, cls) {
+            var b = li.querySelector('.badge');
+            if (b) { b.textContent = text; b.className = 'badge ' + cls; }
+        }
+        function findLi(name) {
+            var found = null;
+            Array.prototype.forEach.call(ul.querySelectorAll('li[data-name]'), function (li) {
+                if (li.getAttribute('data-name') === name) found = li;
+            });
+            return found;
+        }
+        function refreshMarkdown() {
+            var mtimes = window.__fileMailMtimes || {};
+            document.querySelectorAll('.markdown-url').forEach(function (d) {
+                var name = (d.getAttribute('data-url') || '').split('?')[0].replace(/^\.\//, '');
+                if (Object.prototype.hasOwnProperty.call(mtimes, name)) {
+                    d.setAttribute('data-url', name + '?v=' + mtimes[name]);
+                }
+            });
+            document.querySelectorAll('.markdown-to-html').forEach(function (d) { d.remove(); });
+            document.querySelectorAll('.markdown-url').forEach(function (d) { d.style.display = ''; });
+            if (typeof processMarkdownElements === 'function') processMarkdownElements();
+        }
+
+        function poll() {
+            fetch('/mclient/scripts/client/list.php?dir=' + encodeURI(dir), { cache: 'no-store' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data.ok) return;
+                    var current = {};
+                    data.files.forEach(function (f) { if (f.type === 'file') current[f.name] = f; });
+
+                    var events = [];
+                    Array.prototype.forEach.call(ul.querySelectorAll('li[data-name]'), function (li) {
+                        li.classList.remove('new', 'updated', 'removed');
+                        badge(li, '', '');
+                    });
+
+                    for (var name in prev) {
+                        if (!(name in current)) {
+                            var li = findLi(name);
+                            if (li) { li.classList.add('removed'); badge(li, 'removed', 'removed'); }
+                            events.push('removed: ' + name);
+                        }
+                    }
+                    for (var name in current) {
+                        var f = current[name];
+                        var li = findLi(name);
+                        if (!li) {
+                            li = document.createElement('li');
+                            li.setAttribute('data-name', name);
+                            li.innerHTML = '<a href="' + escapeHtml(name) + '?v=' + f.mtime + '">' + escapeHtml(name) + '</a><span class="badge"></span>';
+                            li.classList.add('new');
+                            badge(li, 'new', 'new');
+                            ul.appendChild(li);
+                            events.push('new: ' + name);
+                        } else if (prev[name] !== f.mtime) {
+                            li.classList.add('updated');
+                            var a = li.querySelector('a');
+                            if (a) a.setAttribute('href', escapeHtml(name) + '?v=' + f.mtime);
+                            badge(li, 'updated', 'updated');
+                            events.push('updated: ' + name);
+                            window.__fileMailMtimes = window.__fileMailMtimes || {};
+                            window.__fileMailMtimes[name] = f.mtime;
+                        }
+                    }
+
+                    prev = {};
+                    for (var name in current) prev[name] = current[name].mtime;
+
+                    status.textContent = events.length
+                        ? events.join(' · ') + '  (' + new Date().toLocaleTimeString() + ')'
+                        : 'no changes (' + new Date().toLocaleTimeString() + ')';
+
+                    if (events.some(function (e) { return /\.md$/i.test((e.split(': ')[1] || '')); })) {
+                        refreshMarkdown();
+                    }
+                })
+                .catch(function () { status.textContent = 'polling error'; });
+        }
+
+        setInterval(poll, 3000);
     })();
     </script>
 

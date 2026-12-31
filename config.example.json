@@ -1,0 +1,5 @@
+{
+    "users": {
+        "alice": "$2y$10$replace-with-a-real-hash"
+    }
+}

@@ -1,5 +1,9 @@
 <?php
 // file-mail message viewer — server-agnostic (no rewrite): uses ?dir=
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
+
 $rel = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '';
 
 $base = dirname(__DIR__, 2) . '/clients'; // <repo>/mclient/clients
@@ -41,7 +45,8 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
             foreach ($files as $file) {
                 $filePath = $realDir . '/' . $file;
                 if (is_file($filePath)) {
-                    echo "<li><a href='" . htmlspecialchars($file, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a></li>\n";
+                    $v = filemtime($filePath);
+                    echo "<li><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
                     $href = '/mclient/scripts/client/mdisplay.php?dir=' . $subRel;
@@ -62,8 +67,9 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         echo "<h3>Markdown Files</h3><ul>";
         echo "<script src='https://arkenidar.com/app/lib/html-markdown/markdown.js'></script>";
         foreach ($md_files as $md_file) {
-            echo "<li><a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>\n";
-            echo "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "'></div>\n";
+            $v = filemtime($realDir . '/' . $md_file);
+            echo "<li><a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>\n";
+            echo "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'></div>\n";
             echo "</li>\n";
         }
         echo "</ul>";

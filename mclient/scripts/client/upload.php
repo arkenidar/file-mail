@@ -13,6 +13,10 @@
  * Re-uploading an existing name overwrites it (update).
  */
 
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
+
 const FIELD = 'file';
 const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB
 const MAIL_ROOT = __DIR__ . '/../../clients'; // repo/mclient/clients (portable)

@@ -18,7 +18,7 @@ $dir = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '0/send/draft/hello';
 
     <h1>file-mail compose</h1>
     <p>Target message-directory: <code><?php echo htmlspecialchars($dir, ENT_QUOTES); ?></code>
-        (<a href="/mclient/scripts/client/mdisplay.php?dir=<?php echo urlencode($dir); ?>">view</a>)</p>
+        (<a href="/mclient/scripts/client/mdisplay.php?dir=<?php echo htmlspecialchars($dir, ENT_QUOTES); ?>">view</a>)</p>
 
     <section id="ptt" style="margin: 1em 0;">
         <input id="ptt-name" type="text" placeholder="ptt-YYYYMMDD-HHMMSS.mp3" style="width: 22em;">
@@ -32,7 +32,7 @@ $dir = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '0/send/draft/hello';
         <form method="post" enctype="multipart/form-data"
               action="/mclient/scripts/client/upload.php">
             <input type="hidden" name="dir" value="<?php echo htmlspecialchars($dir, ENT_QUOTES); ?>">
-            <input type="hidden" name="redirect" value="/mclient/scripts/client/mcompose.php?dir=<?php echo urlencode($dir); ?>">
+            <input type="hidden" name="redirect" value="/mclient/scripts/client/mcompose.php?dir=<?php echo htmlspecialchars($dir, ENT_QUOTES); ?>">
             <input type="file" name="file" required>
             <input type="text" name="name" placeholder="name (optional — defaults to file name)">
             <button type="submit">Upload file</button>

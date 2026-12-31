@@ -27,7 +27,8 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     <h1>message-display</h1>
     <p>This script is used to list and process files in a specific directory.</p>
 
-    <p>Current directory: <?php echo htmlspecialchars($rel, ENT_QUOTES); ?></p>
+    <p>Current directory: <code><?php echo htmlspecialchars($rel, ENT_QUOTES); ?></code>
+        (<a href="/mclient/scripts/client/mcompose.php?dir=<?php echo htmlspecialchars($rel, ENT_QUOTES); ?>">compose</a>)</p>
 
     <ul>
         <?php
@@ -43,7 +44,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     echo "<li><a href='" . htmlspecialchars($file, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
-                    $href = '/mclient/scripts/client/mdisplay.php?dir=' . urlencode($subRel);
+                    $href = '/mclient/scripts/client/mdisplay.php?dir=' . $subRel;
                     echo "<li><a href='" . htmlspecialchars($href, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a> (Directory)</li>\n";
                 } else {
                     echo htmlspecialchars($file, ENT_QUOTES) . " is not a valid file.\n";

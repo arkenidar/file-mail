@@ -1,7 +1,4 @@
-# Uploaded / dynamic mail content — keep out of git.
-# (Tracked seed/demo files remain tracked; these patterns only affect new files.)
+# Runtime mail data — kept out of git (seed/example data lives in examples/).
 config.json
-mclient/clients/*/send/draft/*
-mclient/clients/*/send/sent/*
-mclient/clients/*/receive/incoming/*
-mclient/clients/*/receive/archived/*
+mclient/clients/
+mserver/clients/

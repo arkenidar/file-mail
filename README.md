@@ -12,7 +12,7 @@ Live demo: https://workerbase.org/mclient/scripts/client/mdisplay.php?dir=0/send
 
 ```
 mclient/                 # the mail client (browser / HTML)
-  clients/
+  clients/               # runtime mail data (gitignored — not tracked)
     0/                   # peer 0
     1/                   # peer 1
       challenges/        # challenge files (p2p handshake)
@@ -34,10 +34,21 @@ mserver/                 # the mail server (p2p relay)
     upload.php           # (stub) server-side upload
     download.php         # (stub) server-side download
 scripts/                 # ops/admin scripts
-  install.sh             # one-time setup (generates config.json)
+  install.sh             # one-time setup (config.json + dirs; --seed adds examples)
   user.php               # manage Basic-Auth users (config.json)
+examples/                # optional seed/example data (apply with install.sh --seed)
+  mclient/…
+  mserver/…
 mail-file.md             # original design notes
 ```
+
+## Data
+
+Mail content (messages, attachments) is **runtime data**, kept out of git —
+`mclient/clients/` and `mserver/clients/` are gitignored.
+
+Optional example/seed data lives in `examples/`; it is applied only if you run
+`scripts/install.sh --seed`. A plain `scripts/install.sh` gives a clean slate.
 
 ## Message directory
 
@@ -127,9 +138,10 @@ One-time per-deployment setup:
 
 1. Clone the repo.
 2. Serve `mclient/` at `/mclient/…` (a symlink in your docroot, or any router).
-3. Run the installer (generates `config.json`):
+3. Run the installer (generates `config.json` + the runtime data dirs):
    ```bash
-   sudo scripts/install.sh
+   scripts/install.sh          # clean slate (no example data)
+   scripts/install.sh --seed   # …or also copy the example data from examples/
    ```
 4. Add a user: `php scripts/user.php <username>`.
 5. Optional: raise `upload_max_filesize` / `post_max_size` in `php.ini` for

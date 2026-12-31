@@ -12,7 +12,7 @@ Live demo: https://workerbase.org/mclient/scripts/client/mdisplay.php?dir=0/send
 
 ```
 mclient/                 # the mail client (browser / HTML)
-  clients/               # runtime mail data (gitignored — not tracked)
+  clients/               # symlink → <site-root>/data/mclient/clients (gitignored)
     0/                   # peer 0
     1/                   # peer 1
       challenges/        # challenge files (p2p handshake)
@@ -44,8 +44,10 @@ mail-file.md             # original design notes
 
 ## Data
 
-Mail content (messages, attachments) is **runtime data**, kept out of git —
-`mclient/clients/` and `mserver/clients/` are gitignored.
+Mail content (messages, attachments) and `config.json` are **runtime data**,
+kept out of git. They live in a separate server-data directory
+(`<site-root>/data/`), reached from the repo via gitignored symlinks
+(`config.json`, `mclient/clients`, `mserver/clients` — created by `install.sh`).
 
 Optional example/seed data lives in `examples/`; it is applied only if you run
 `scripts/install.sh --seed`. A plain `scripts/install.sh` gives a clean slate.
@@ -150,10 +152,15 @@ One-time per-deployment setup:
 ## Deploy layout (this VPS)
 
 ```
-/var/www/workerbase.org/gh/file-mail   # this repo (git clone)
+/var/www/workerbase.org/gh/file-mail   # this repo (git clone) — code + examples only
+/var/www/workerbase.org/data           # runtime data (config.json, message dir-trees)
 /var/www/workerbase.org/public_html    # docroot — only: mclient -> gh/file-mail/mclient (symlink)
-/var/www/workerbase.org/gh/file-mail/config.json   # users map, generated (gitignored)
 ```
+
+Inside the repo, gitignored symlinks point the code at the data directory
+(`config.json`, `mclient/clients`, `mserver/clients` → `<site-root>/data/…`);
+`install.sh` creates them. The message dir-trees are exposed over HTTP through
+the `public_html/mclient` symlink chain.
 
 No Apache/nginx/`.htaccess` config is required — the app is plain PHP.
 

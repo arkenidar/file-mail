@@ -1,4 +1,4 @@
 # Runtime mail data — kept out of git (seed/example data lives in examples/).
 config.json
-mclient/clients/
-mserver/clients/
+mclient/clients
+mserver/clients

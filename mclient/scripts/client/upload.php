@@ -36,7 +36,17 @@ if (!isset($_FILES[FIELD])) {
 
 $file = $_FILES[FIELD];
 if ($file['error'] !== UPLOAD_ERR_OK) {
-    fail(400, 'upload error code ' . $file['error']);
+    $errors = [
+        UPLOAD_ERR_INI_SIZE   => 'file exceeds server upload_max_filesize',
+        UPLOAD_ERR_FORM_SIZE  => 'file exceeds form MAX_FILE_SIZE',
+        UPLOAD_ERR_PARTIAL    => 'file was only partially uploaded',
+        UPLOAD_ERR_NO_FILE    => 'no file uploaded',
+        UPLOAD_ERR_NO_TMP_DIR => 'missing temporary folder',
+        UPLOAD_ERR_CANT_WRITE => 'failed to write to disk',
+        UPLOAD_ERR_EXTENSION  => 'a PHP extension stopped the upload',
+    ];
+    $msg = $errors[$file['error']] ?? ('upload error code ' . $file['error']);
+    fail(400, $msg);
 }
 if ($file['size'] <= 0 || $file['size'] > MAX_BYTES) {
     fail(413, 'file empty or too large');

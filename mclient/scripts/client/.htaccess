@@ -1,3 +1,7 @@
+# Allow larger uploads (matches the 100 MiB cap in upload.php)
+php_value upload_max_filesize 100M
+php_value post_max_size 100M
+
 <Files "upload.php">
     AuthType Basic
     AuthName "file-mail upload"

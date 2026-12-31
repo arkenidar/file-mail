@@ -39,18 +39,31 @@
     }
 
     var rec = null;
+    var recording = false;  // true once rec.start() has resolved
+    var shouldStop = false; // released before recording actually started
 
     function finish() {
-        if (!rec) return;
-        var r = rec; rec = null;
+        var r = rec;
+        if (!r) return;
+        if (!recording) { shouldStop = true; return; } // still waiting for mic; stop right after start
+        rec = null;
+        recording = false;
+        shouldStop = false;
         button.classList.remove('recording');
+
         var name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : defaultName();
         setStatus('encoding…');
         r.stop()
-            .then(function () { return r.exportMP3({ kbps: 128 }); })
-            .then(function () {
+            .then(function (result) {
+                if (result.durationMs < 250) {
+                    throw new Error('recording too short (' + result.durationMs + ' ms) — hold the button a bit longer');
+                }
+                return r.exportMP3({ kbps: 128 });
+            })
+            .then(function (mp3) {
                 setStatus('uploading…');
-                return r.upload('/mclient/scripts/client/upload.php', {
+                // upload the exported MP3 blob (NOT the native WebM recording)
+                return MicRecorder.upload(mp3.blob, '/mclient/scripts/client/upload.php', {
                     fieldName: 'file',
                     filename: name,
                     fields: { dir: dir }
@@ -74,13 +87,19 @@
         e.preventDefault();
         if (rec) return;
         try { button.setPointerCapture(e.pointerId); } catch (_) {}
-        rec = new MicRecorder();
-        rec.start().then(function () {
+        var r = new MicRecorder();
+        rec = r;
+        recording = false;
+        shouldStop = false;
+        r.start().then(function () {
+            recording = true;
             setStatus('recording…');
             button.classList.add('recording');
+            if (shouldStop) finish();
         }).catch(function (err) {
             setStatus('error: ' + err.message);
             rec = null;
+            recording = false;
         });
     });
 

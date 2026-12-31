@@ -31,6 +31,8 @@ mserver/                 # the mail server (p2p relay)
   scripts/server/
     upload.php           # (stub) server-side upload
     download.php         # (stub) server-side download
+scripts/                 # ops/admin scripts
+  htpasswd-user.sh       # manage Basic-Auth users (.htpasswd)
 mail-file.md             # original design notes
 ```
 
@@ -100,12 +102,12 @@ Reads are public. **Uploads require HTTP Basic Auth.**
 - Credentials live in `/var/www/workerbase.org/.htpasswd` (outside the docroot,
   not tracked in this repo).
 
-Manage users with the helper script (on the VPS):
+Manage users with the helper script (run from the repo root):
 
 ```bash
-sudo /var/www/workerbase.org/htpasswd-user.sh <username>              # prompt for password
-sudo /var/www/workerbase.org/htpasswd-user.sh <username> <password>   # non-interactive
-sudo /var/www/workerbase.org/htpasswd-user.sh --delete <username>     # remove a user
+sudo scripts/htpasswd-user.sh <username>              # prompt for password
+sudo scripts/htpasswd-user.sh <username> <password>   # non-interactive
+sudo scripts/htpasswd-user.sh --delete <username>     # remove a user
 ```
 
 On first upload the browser prompts for the username/password and caches it for
@@ -119,9 +121,25 @@ the session.
 ## Deploy layout (this VPS)
 
 ```
-/var/www/workerbase.org/public_html    # this repo (served at workerbase.org)
+/var/www/workerbase.org/gh/file-mail   # this repo (git clone)
+/var/www/workerbase.org/public_html    # docroot — only: mclient -> gh/file-mail/mclient (symlink)
 /var/www/workerbase.org/.htpasswd      # Basic-Auth credentials (not in repo)
-/var/www/workerbase.org/htpasswd-user.sh
+```
+
+The Apache vhost must allow `.htaccess` for both the docroot and the real
+symlink target:
+
+```apache
+<Directory /var/www/workerbase.org/public_html>
+    AllowOverride All
+    Require all granted
+</Directory>
+
+<Directory /var/www/workerbase.org/gh/file-mail>
+    Options FollowSymLinks
+    AllowOverride All
+    Require all granted
+</Directory>
 ```
 
 The shared mic-recorder library is reused by http link from

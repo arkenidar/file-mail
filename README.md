@@ -23,6 +23,7 @@ mclient/                 # the mail client (browser / HTML)
         incoming/        # inbox
         archived/        # archive
   scripts/client/        # client scripts
+    mcompose.php         # compose/upload page (separate from message showing)
     upload.php           # general file upload endpoint (Basic-Auth protected)
     ptt.js               # Push-To-Talk voice recorder UI
 mserver/                 # the mail server (p2p relay)
@@ -37,16 +38,25 @@ mail-file.md             # original design notes
 
 Each mail is a folder of files. `mdisplay.php` (served per-directory via
 `.htaccess`) lists the files in the current directory and renders Markdown files
-in place.
+in place. This page is kept as-is.
+
+## Compose / Upload
+
+Composing (recording voice + uploading files) lives on a **separate page**, so
+the message-showing page is never affected:
+
+```
+/mclient/scripts/client/mcompose.php?dir=0/send/draft/hello
+```
+
+`dir` is the target message-directory, relative to `mclient/clients`.
 
 ## Push-To-Talk (PTT)
 
-Record a voice clip as MP3 and upload it straight into the **current** message
-directory.
+On the compose page, hold **🔴 Push to Talk (hold)** to record; release to stop.
 
-- Hold the **🔴 Push to Talk (hold)** button to record; release to stop.
-- The clip is encoded as MP3 (128 kbps) and uploaded to the directory you are
-  viewing.
+- The clip is encoded as MP3 (128 kbps) and uploaded into the `dir` you opened
+  the page with.
 - Filename defaults to `ptt-YYYYMMDD-HHMMSS.mp3`; type a name in the box to
   override it.
 
@@ -60,8 +70,8 @@ symlinked):
 
 ## General file upload
 
-Any file can be uploaded into the current directory — a PTT clip is just a
-special case of this. Use the **Upload file** form on the message-directory page.
+Any file can be uploaded into the target directory — a PTT clip is just a
+special case of this. Use the **Upload file** form on the compose page.
 
 - Target = the directory currently being viewed.
 - Name = the `name` field, or the uploaded file's own name if empty.

@@ -39,6 +39,13 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
 
         $files = scandir($realDir);
         $files = array_diff($files, array('.', '..'));
+        $mtimeMap = [];
+        foreach ($files as $f) {
+            $fp = $realDir . '/' . $f;
+            if (is_file($fp)) {
+                $mtimeMap[$f] = filemtime($fp);
+            }
+        }
         if (empty($files)) {
             echo "No files found in the directory.";
         } else {
@@ -77,6 +84,35 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         echo "<p>No Markdown files found in the directory.</p>";
     }
     ?>
+
+    <script>
+    window.__fileMailMtimes = <?php echo json_encode($mtimeMap, JSON_UNESCAPED_SLASHES); ?>;
+    (function () {
+        var mtimes = window.__fileMailMtimes || {};
+        function bust(node) {
+            ['href', 'src'].forEach(function (attr) {
+                Array.prototype.forEach.call(node.querySelectorAll('[' + attr + ']'), function (el) {
+                    var v = el.getAttribute(attr) || '';
+                    if (/^(https?:|mailto:|javascript:|data:|\/|#)/.test(v)) return;
+                    var name = v.split('?')[0].split('#')[0].replace(/^\.\//, '');
+                    if (Object.prototype.hasOwnProperty.call(mtimes, name) && v.indexOf('?v=') === -1) {
+                        el.setAttribute(attr, v + (v.indexOf('?') === -1 ? '?' : '&') + 'v=' + mtimes[name]);
+                    }
+                });
+            });
+        }
+        var mo = new MutationObserver(function (mutations) {
+            mutations.forEach(function (m) {
+                if (m.type === 'attributes' && m.attributeName === 'class' &&
+                    m.target.classList && m.target.classList.contains('markdown-to-html')) {
+                    bust(m.target);
+                }
+            });
+        });
+        mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        document.querySelectorAll('.markdown-to-html').forEach(bust);
+    })();
+    </script>
 
 </body>
 

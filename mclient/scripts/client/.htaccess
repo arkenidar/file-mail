@@ -1,0 +1,6 @@
+<Files "upload.php">
+    AuthType Basic
+    AuthName "file-mail upload"
+    AuthUserFile /var/www/workerbase.org/.htpasswd
+    Require valid-user
+</Files>

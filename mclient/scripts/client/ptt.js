@@ -1,0 +1,89 @@
+/* file-mail Push-To-Talk client.
+ * Reuses the shared MicRecorder library (loaded on the page via http links).
+ * Reads the target message-directory from the PTT button's data-dir attribute
+ * and the target filename from the #ptt-name input.
+ * A PTT clip is just a file: it is uploaded through the general upload endpoint.
+ */
+(function () {
+    'use strict';
+
+    var button = document.getElementById('ptt-button');
+    if (!button) return;
+    var status = document.getElementById('ptt-status');
+    var nameInput = document.getElementById('ptt-name');
+    var dir = button.getAttribute('data-dir') || '';
+
+    function setStatus(s) { if (status) status.textContent = s; }
+
+    if (!dir) {
+        setStatus('PTT unavailable: not inside a message-directory.');
+        button.disabled = true;
+        return;
+    }
+    if (!window.MicRecorder || !MicRecorder.isSupported()) {
+        setStatus('PTT unavailable: microphone/MediaRecorder not supported (need HTTPS).');
+        button.disabled = true;
+        return;
+    }
+
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+    function defaultName() {
+        var d = new Date();
+        return 'ptt-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate())
+             + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.mp3';
+    }
+
+    if (nameInput && !nameInput.value) {
+        nameInput.value = defaultName();
+    }
+
+    var rec = null;
+
+    function finish() {
+        if (!rec) return;
+        var r = rec; rec = null;
+        button.classList.remove('recording');
+        var name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : defaultName();
+        setStatus('encoding…');
+        r.stop()
+            .then(function () { return r.exportMP3({ kbps: 128 }); })
+            .then(function () {
+                setStatus('uploading…');
+                return r.upload('/mclient/scripts/client/upload.php', {
+                    fieldName: 'file',
+                    filename: name,
+                    fields: { dir: dir }
+                }).then(function (res) {
+                    return res.json().then(function (data) {
+                        if (!data.ok) throw new Error(data.error || 'upload failed');
+                        return data;
+                    });
+                });
+            })
+            .then(function (data) {
+                setStatus('saved ' + data.saved + (data.updated ? ' (updated)' : ''));
+                setTimeout(function () { location.reload(); }, 600);
+            })
+            .catch(function (err) {
+                setStatus('error: ' + err.message);
+            });
+    }
+
+    button.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (rec) return;
+        try { button.setPointerCapture(e.pointerId); } catch (_) {}
+        rec = new MicRecorder();
+        rec.start().then(function () {
+            setStatus('recording…');
+            button.classList.add('recording');
+        }).catch(function (err) {
+            setStatus('error: ' + err.message);
+            rec = null;
+        });
+    });
+
+    button.addEventListener('pointerup', finish);
+    button.addEventListener('pointercancel', finish);
+})();

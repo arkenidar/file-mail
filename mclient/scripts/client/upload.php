@@ -1,0 +1,101 @@
+<?php
+/**
+ * file-mail general file upload endpoint.
+ *
+ * Accepts a file (multipart field 'file') and saves it into the
+ * message-directory given by $_POST['dir'] (relative to the mail tree root).
+ * Protected by HTTP Basic Auth (see the .htaccess next to this file).
+ *
+ * Optional inputs:
+ *   $_POST['name']     desired target filename (defaults to the uploaded name)
+ *   $_POST['redirect'] if present, a 302 redirect is sent on success (HTML forms)
+ *
+ * Re-uploading an existing name overwrites it (update).
+ */
+
+const FIELD = 'file';
+const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB
+const MAIL_ROOT = '/var/www/workerbase.org/public_html/mclient/clients';
+
+// Server-executable / Apache-config file extensions: uploading these into the
+// docroot would let them be executed or interpreted if later requested.
+const DENIED_EXT_RE = '/\.(php|phtml|pht|phar|php3|php4|php5|php7|php8|cgi|pl|py|sh|shtml|htaccess|htpasswd)$/i';
+
+function fail(int $status, string $message): void {
+    http_response_code($status);
+    echo json_encode(['ok' => false, 'error' => $message]);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    fail(405, 'POST only');
+}
+if (!isset($_FILES[FIELD])) {
+    fail(400, "missing '" . FIELD . "' file field");
+}
+
+$file = $_FILES[FIELD];
+if ($file['error'] !== UPLOAD_ERR_OK) {
+    fail(400, 'upload error code ' . $file['error']);
+}
+if ($file['size'] <= 0 || $file['size'] > MAX_BYTES) {
+    fail(413, 'file empty or too large');
+}
+
+// Resolve and validate the target message-directory.
+$rel = isset($_POST['dir']) ? trim($_POST['dir']) : '';
+if ($rel === '' || strpos($rel, "\0") !== false) {
+    fail(400, 'missing or invalid dir');
+}
+
+$realRoot   = realpath(MAIL_ROOT);
+$realTarget = realpath(MAIL_ROOT . '/' . ltrim($rel, '/'));
+
+if ($realRoot === false || $realTarget === false) {
+    fail(404, 'target directory does not exist');
+}
+if (strpos($realTarget . '/', $realRoot . '/') !== 0) {
+    fail(403, 'target directory outside mail tree');
+}
+if (!is_dir($realTarget)) {
+    fail(404, 'target is not a directory');
+}
+
+// Determine and sanitize the target filename.
+$name = (isset($_POST['name']) && trim($_POST['name']) !== '')
+    ? trim($_POST['name'])
+    : trim($file['name']);
+$name = basename($name); // strip any path components
+if ($name === '' || $name === '.' || $name === '..' || strpos($name, "\0") !== false) {
+    fail(400, 'invalid filename');
+}
+if (preg_match(DENIED_EXT_RE, $name) || in_array(strtolower($name), ['.htaccess', '.htpasswd'], true)) {
+    fail(415, 'filename not allowed');
+}
+
+$dest    = $realTarget . '/' . $name;
+$updated = file_exists($dest);
+
+if (!move_uploaded_file($file['tmp_name'], $dest)) {
+    fail(500, 'could not save file');
+}
+
+$result = [
+    'ok'      => true,
+    'saved'   => $name,
+    'dir'     => $rel,
+    'updated' => $updated,
+    'bytes'   => filesize($dest),
+];
+
+// HTML form upload: redirect back instead of returning JSON.
+if (!empty($_POST['redirect'])) {
+    $redirect = str_replace(["\r", "\n", "\0"], '', (string) $_POST['redirect']);
+    if ($redirect !== '' && $redirect[0] === '/' && substr($redirect, 0, 2) !== '//') {
+        header('Location: ' . $redirect);
+        exit;
+    }
+}
+
+header('Content-Type: application/json');
+echo json_encode($result);

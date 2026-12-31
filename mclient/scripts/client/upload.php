@@ -15,7 +15,7 @@
 
 const FIELD = 'file';
 const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB
-const MAIL_ROOT = '/var/www/workerbase.org/public_html/mclient/clients';
+const MAIL_ROOT = __DIR__ . '/../../clients'; // repo/mclient/clients (portable)
 
 // Server-executable / Apache-config file extensions: uploading these into the
 // docroot would let them be executed or interpreted if later requested.

@@ -5,6 +5,7 @@ php_value post_max_size 100M
 <Files "upload.php">
     AuthType Basic
     AuthName "file-mail upload"
+    # NOTE: absolute path — set per install by scripts/install.sh
     AuthUserFile /var/www/workerbase.org/.htpasswd
     Require valid-user
 </Files>

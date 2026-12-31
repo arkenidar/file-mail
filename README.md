@@ -118,6 +118,23 @@ the session.
 - PHP 8.x, Apache with `mod_php` and `AllowOverride All`.
 - HTTPS — `getUserMedia`/microphone requires a secure context.
 
+## Installation
+
+The code derives its paths from `__DIR__`, so it can live anywhere. One-time
+per-deployment setup:
+
+1. Clone the repo.
+2. Point Apache's `DocumentRoot` at a directory containing a symlink
+   `mclient -> <repo>/mclient`.
+3. Run the installer (writes the absolute `AuthUserFile` path and creates the
+   `.htpasswd`):
+   ```bash
+   sudo scripts/install.sh
+   ```
+4. Add a user: `sudo scripts/htpasswd-user.sh <username>`.
+5. Ensure the vhost `<Directory>` block for the repo allows `.htaccess`
+   (`AllowOverride All`), then reload Apache (`systemctl reload apache2`).
+
 ## Deploy layout (this VPS)
 
 ```

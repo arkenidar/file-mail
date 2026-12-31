@@ -20,7 +20,7 @@
     <ul>
         <?php
 
-        $dir = "/var/www/workerbase.org/public_html/$uri";
+        $dir = dirname(__DIR__, 4) . $uri; // repo root (docroot) + request path
 
         $files = scandir($dir);
         $files = array_diff($files, array('.', '..'));

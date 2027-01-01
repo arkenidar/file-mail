@@ -33,6 +33,8 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         .badge.updated { color: #856404; }
         .badge.removed { color: #721c24; }
         #poll-status { color: #333; font-size: .9em; min-height: 1.2em; }
+        .broken { outline: 2px dashed #c00; opacity: .5; }
+        a.broken { color: #c00; text-decoration: line-through; }
     </style>
 </head>
 
@@ -166,6 +168,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     var base = src.split('?')[0].split('#')[0].replace(/^\.\//, '');
                     if (base === name) {
                         el.setAttribute('src', base + '?v=' + mtime);
+                        el.classList.remove('broken');
                         if (el.tagName === 'SOURCE' && el.parentElement && typeof el.parentElement.load === 'function') {
                             el.parentElement.load();
                         }
@@ -177,6 +180,19 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     var base = href.split('?')[0].split('#')[0].replace(/^\.\//, '');
                     if (base === name) {
                         el.setAttribute('href', base + '?v=' + mtime);
+                        el.classList.remove('broken');
+                    }
+                });
+            });
+        }
+
+        function markBroken(name) {
+            document.querySelectorAll('.markdown-to-html').forEach(function (container) {
+                container.querySelectorAll('img[src], audio[src], video[src], source[src], a[href]').forEach(function (el) {
+                    var v = el.getAttribute('src') || el.getAttribute('href') || '';
+                    var base = v.split('?')[0].split('#')[0].replace(/^\.\//, '');
+                    if (base === name) {
+                        el.classList.add('broken');
                     }
                 });
             });
@@ -249,6 +265,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                                 li.classList.add('removed');
                                 badge(li, 'removed', 'removed');
                                 events.push('removed: ' + name);
+                                markBroken(name);
                             }
                         } else {
                             var wasRemoved = li.classList.contains('removed');

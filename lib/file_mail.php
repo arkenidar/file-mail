@@ -109,6 +109,14 @@ function file_mail_valid_id(string $id): bool {
         && strpos($id, '\\') === false;
 }
 
+/**
+ * URL-encode a relative path for a query string, preserving "/" separators so
+ * URLs stay readable (e.g. ?f=0/send/draft/hello/x.mp3 instead of %2F).
+ */
+function file_mail_encode_path(string $rel): string {
+    return implode('/', array_map('rawurlencode', explode('/', $rel)));
+}
+
 /** Filesystem path of one grant file: <data>/<side>/acl/<peer>/<accessor>. */
 function file_mail_grant_file(string $side, string $peer, string $accessor): string {
     return file_mail_data_dir() . '/' . $side . '/acl/' . $peer . '/' . $accessor;

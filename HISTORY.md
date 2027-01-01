@@ -122,6 +122,16 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Readable gateway URLs (preserve "/" in ?f=)
+- **What**: the `?f=` gateway value now keeps `/` separators readable
+  (`data.php?f=0/send/draft/hello/ciao.mp3`) instead of `%2F`; only each path
+  segment is URL-encoded. Added `file_mail_encode_path()` in `lib/` and used it
+  in the PHP + JS URL builders.
+- **Why**: human-readable URLs; `/` is a legal query-string character, so full
+  `rawurlencode`/`encodeURIComponent` was over-encoding.
+- **Tested**: rendered HTML shows `?f=…/…`; the gateway resolves the raw-`/`
+  value (200, MP3 bytes intact).
+
 ### 2027-01-01 — Fix: 401 for invalid credentials (so the browser re-prompts)
 - **What**: `file_mail_require_ability()` was returning 403 when credentials were
   present but invalid, which left the browser stuck showing "forbidden" without

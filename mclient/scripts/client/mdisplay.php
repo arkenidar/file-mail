@@ -75,7 +75,7 @@ if ($realDir === null || !is_dir($realDir)) {
                 $filePath = $realDir . '/' . $file;
                 if (is_file($filePath)) {
                     $v = filemtime($filePath);
-                    $fileHref = $gatewayUrl . '?f=' . rawurlencode(($rel !== '' ? $rel . '/' : '') . $file) . '&v=' . $v;
+                    $fileHref = $gatewayUrl . '?f=' . file_mail_encode_path(($rel !== '' ? $rel . '/' : '') . $file) . '&v=' . $v;
                     echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "' data-mtime='$v'><a href='" . htmlspecialchars($fileHref, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
@@ -98,7 +98,7 @@ if ($realDir === null || !is_dir($realDir)) {
     echo "<h3>Markdown Files</h3><ul id='markdown-list'>";
     foreach ($md_files as $md_file) {
         $v = filemtime($realDir . '/' . $md_file);
-        $mdHref = $gatewayUrl . '?f=' . rawurlencode(($rel !== '' ? $rel . '/' : '') . $md_file) . '&v=' . $v;
+        $mdHref = $gatewayUrl . '?f=' . file_mail_encode_path(($rel !== '' ? $rel . '/' : '') . $md_file) . '&v=' . $v;
         echo "<li data-md='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-mtime='$v'>"
            . "<a href='" . htmlspecialchars($mdHref, ENT_QUOTES) . "'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>"
            . "<div class='markdown-url' data-fname='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-url='" . htmlspecialchars($mdHref, ENT_QUOTES) . "'></div>"
@@ -143,7 +143,9 @@ if ($realDir === null || !is_dir($realDir)) {
     window.__fileMailDir = <?php echo json_encode($rel); ?>;
     window.__fileMailGateway = <?php echo json_encode($gatewayUrl); ?>;
     window.__fileMailGwUrl = function (name, mtime) {
-        var u = window.__fileMailGateway + '?f=' + encodeURIComponent((window.__fileMailDir ? window.__fileMailDir + '/' : '') + name);
+        var rel = (window.__fileMailDir ? window.__fileMailDir + '/' : '') + name;
+        var f = rel.split('/').map(function (s) { return encodeURIComponent(s); }).join('/');
+        var u = window.__fileMailGateway + '?f=' + f;
         if (mtime != null) u += '&v=' + mtime;
         return u;
     };

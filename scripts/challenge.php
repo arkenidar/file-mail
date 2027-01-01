@@ -7,9 +7,12 @@
  * file: <data_dir>/<side>/acl/<peer>/<accessor> → {"secret": "<bcrypt>", "access": "r"|"rw"}.
  *
  * Usage:
- *   php scripts/challenge.php <side> <peer> <accessor> [r|rw]   # create/update (prints the secret ONCE)
- *   php scripts/challenge.php <side> <peer> <accessor> --delete # revoke
- *   php scripts/challenge.php <side> <peer> --list              # list grants for a peer
+ *   php scripts/challenge.php <side> <peer> <accessor> [r|rw] [--secret=…]   # create/update
+ *   php scripts/challenge.php <side> <peer> <accessor> --delete              # revoke
+ *   php scripts/challenge.php <side> <peer> --list                           # list grants
+ *
+ * By default a random secret is generated and printed ONCE. Pass
+ * --secret=<value> to set a specific secret (e.g. a chosen passphrase).
  *
  * <side> = mclient | mserver
  * <peer> = accessed client integer id (e.g. 0)
@@ -20,7 +23,7 @@ require_once dirname(__DIR__) . '/lib/file_mail.php';
 
 function usage(): void {
     fwrite(STDERR, "usage:\n"
-        . "  php scripts/challenge.php <side> <peer> <accessor> [r|rw]\n"
+        . "  php scripts/challenge.php <side> <peer> <accessor> [r|rw] [--secret=…]\n"
         . "  php scripts/challenge.php <side> <peer> <accessor> --delete\n"
         . "  php scripts/challenge.php <side> <peer> --list\n"
         . "  <side> = mclient | mserver\n");
@@ -81,11 +84,19 @@ if ($arg4 === '--delete') {
     exit(0);
 }
 
-// access mode: default read-only
+// access mode (default read-only) + optional explicit secret
 $mode = ($arg4 === 'rw') ? 'rw' : 'r';
+$secretOverride = null;
+foreach (array_slice($argv, 4) as $opt) {
+    if (strpos($opt, '--secret=') === 0) {
+        $secretOverride = substr($opt, strlen('--secret='));
+    }
+}
 
-// Generate the shared secret once and print it; store only its bcrypt hash.
-$secret = bin2hex(random_bytes(24));
+// Use the provided secret, or generate one. Store only its bcrypt hash.
+$secret = ($secretOverride !== null && $secretOverride !== '')
+    ? $secretOverride
+    : bin2hex(random_bytes(24));
 $grant = [
     'secret' => password_hash($secret, PASSWORD_BCRYPT),
     'access' => $mode,

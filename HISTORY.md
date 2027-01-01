@@ -122,6 +122,14 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — challenge.php: allow an explicit secret (--secret=…)
+- **What**: `scripts/challenge.php` now accepts `--secret=<value>` so an operator
+  can set a chosen passphrase instead of always auto-generating a random one.
+- **Why**: a memorable secret is more convenient for a personal login than a
+  random hex string; the secret is still stored only as a bcrypt hash.
+- **Tested**: created `mclient/0/as rw --secret=…`; `--list` shows it; auth with
+  the secret returns 200 and a wrong secret returns 403.
+
 ### 2027-01-01 — Stage 7: documentation + final verification
 - **What**: rewrote the README (structure tree, Data, Authorization, Installation)
   to describe the challenge/ACL model, the `data.php` gateway, per-side ACLs and

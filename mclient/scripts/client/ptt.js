@@ -63,7 +63,7 @@
             .then(function (mp3) {
                 setStatus('uploading…');
                 // upload the exported MP3 blob (NOT the native WebM recording)
-                return MicRecorder.upload(mp3.blob, '/mclient/scripts/client/upload.php', {
+                return MicRecorder.upload(mp3.blob, 'upload.php', {
                     fieldName: 'file',
                     filename: name,
                     fields: { dir: dir }

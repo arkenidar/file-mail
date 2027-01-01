@@ -139,7 +139,14 @@ The code derives its paths from `__DIR__` and needs **no web-server config**.
 One-time per-deployment setup:
 
 1. Clone the repo.
-2. Serve `mclient/` at `/mclient/…` (a symlink in your docroot, or any router).
+2. Serve `mclient/` — the app's URLs are prefix-agnostic, so any path works:
+   ```bash
+   php -S localhost:8000 -t mclient          # app served at /scripts/client/…
+   # …or serve it under a prefix, e.g. a symlink /mclient -> mclient in your
+   # docroot so it's reachable at /mclient/scripts/client/…
+   ```
+   Then open e.g.
+   `http://localhost:8000/scripts/client/mdisplay.php?dir=0/send/draft/hello`.
 3. Run the installer (generates `config.json` + the runtime data dirs):
    ```bash
    scripts/install.sh          # clean slate (no example data)

@@ -6,6 +6,13 @@ header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
 $rel = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '';
 
+// URL-prefix-agnostic paths: work under /mclient/…, at the site root, or any prefix.
+$scriptUrl = isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] !== ''
+    ? $_SERVER['SCRIPT_NAME']
+    : '/mclient/scripts/client/mdisplay.php';
+$scriptDirUrl = rtrim(dirname($scriptUrl), '/');                          // …/scripts/client
+$clientsUrl = rtrim(dirname(dirname($scriptDirUrl)), '/') . '/clients';   // …/clients
+
 $base = dirname(__DIR__, 2) . '/clients'; // <repo>/mclient/clients
 $realBase = realpath($base);
 $realDir = ($rel === '') ? $realBase : realpath($base . '/' . $rel);
@@ -14,7 +21,7 @@ if ($realBase === false || $realDir === false || strpos($realDir . '/', $realBas
     $rel = '';
 }
 
-$urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
+$urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -44,7 +51,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     <p>This script is used to list and process files in a specific directory.</p>
 
     <p>Current directory: <code><?php echo htmlspecialchars($rel, ENT_QUOTES); ?></code>
-        (<a href="/mclient/scripts/client/mcompose.php?dir=<?php echo htmlspecialchars($rel, ENT_QUOTES); ?>">compose</a>)</p>
+        (<a href="<?php echo htmlspecialchars($scriptDirUrl . '/mcompose.php?dir=' . $rel, ENT_QUOTES); ?>">compose</a>)</p>
 
     <ul id="file-list">
         <?php
@@ -68,7 +75,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "' data-mtime='$v'><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
-                    $href = '/mclient/scripts/client/mdisplay.php?dir=' . $subRel;
+                    $href = $scriptDirUrl . '/mdisplay.php?dir=' . $subRel;
                     echo "<li><a href='" . htmlspecialchars($href, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a> (Directory)</li>\n";
                 } else {
                     echo htmlspecialchars($file, ENT_QUOTES) . " is not a valid file.\n";
@@ -85,7 +92,6 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         return pathinfo($file, PATHINFO_EXTENSION) === 'md';
     });
     echo "<h3>Markdown Files</h3><ul id='markdown-list'>";
-    echo "<script src='https://arkenidar.com/app/lib/html-markdown/markdown.js'></script>";
     foreach ($md_files as $md_file) {
         $v = filemtime($realDir . '/' . $md_file);
         echo "<li data-md='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-mtime='$v'>"
@@ -95,6 +101,38 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     }
     echo "</ul>";
     ?>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+    // Deterministic markdown renderer (replaces the external markdown.js auto-loader so
+    // the initial render no longer depends on a dynamically-inserted script's onload).
+    function processMarkdownElements() {
+        if (typeof marked === 'undefined' || typeof marked.parse !== 'function') {
+            return Promise.resolve();
+        }
+        function viewContent(content, node) {
+            node.insertAdjacentElement('afterend', document.createElement('div'));
+            node.style.display = 'none';
+            var newNode = node.nextSibling;
+            newNode.innerHTML = marked.parse(content);
+            newNode.className = 'markdown-to-html';
+        }
+        var jobs = [];
+        document.querySelectorAll('.markdown-inline').forEach(function (node) {
+            node.style.whiteSpace = 'pre';
+            var markdown = node.innerText;
+            node.style.whiteSpace = 'normal';
+            viewContent(markdown, node);
+        });
+        document.querySelectorAll('.markdown-url').forEach(function (node) {
+            jobs.push(
+                fetch(node.dataset.url)
+                    .then(function (response) { return response.text(); })
+                    .then(function (text) { viewContent(text, node); })
+            );
+        });
+        return Promise.all(jobs);
+    }
+    </script>
 
     <script>
     window.__fileMailMtimes = <?php echo json_encode($mtimeMap, JSON_UNESCAPED_SLASHES); ?>;
@@ -251,7 +289,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         }
 
         function poll() {
-            fetch('/mclient/scripts/client/list.php?dir=' + encodeURI(dir), { cache: 'no-store' })
+            fetch(<?php echo json_encode($scriptDirUrl . '/list.php'); ?> + '?dir=' + encodeURI(dir), { cache: 'no-store' })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     if (!data.ok) return;
@@ -327,6 +365,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         }
 
         setInterval(poll, 3000);
+        refreshMarkdown(); // deterministic initial render (marked is loaded synchronously above)
     })();
     </script>
 

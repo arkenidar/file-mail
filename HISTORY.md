@@ -122,6 +122,16 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Fix: ACL dirs must be web-server readable
+- **What**: `challenge.php` created ACL dirs with mode 0770 (→0750), which — when
+  run as root — blocked the `www-data` web server from reading grants (live site
+  returned 403). Changed the dir mode to 0775 (→0755) and fixed the existing
+  `data/*/acl` tree permissions.
+- **Why**: the CLI runs as the admin (root) but the gateways run as the
+  web-server user; the filesystem ACL store must be readable by both.
+- **Tested**: live `workerbase.org` now returns 200 for the granted identity and
+  the gateway returns the markdown content.
+
 ### 2027-01-01 — challenge.php: allow an explicit secret (--secret=…)
 - **What**: `scripts/challenge.php` now accepts `--secret=<value>` so an operator
   can set a chosen passphrase instead of always auto-generating a random one.

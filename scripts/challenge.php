@@ -102,7 +102,7 @@ $grant = [
     'access' => $mode,
 ];
 
-if (!is_dir($aclDir) && !mkdir($aclDir, 0770, true) && !is_dir($aclDir)) {
+if (!is_dir($aclDir) && !mkdir($aclDir, 0775, true) && !is_dir($aclDir)) {
     fwrite(STDERR, "could not create ACL directory: $aclDir\n");
     exit(1);
 }

@@ -122,6 +122,15 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Fix: 401 for invalid credentials (so the browser re-prompts)
+- **What**: `file_mail_require_ability()` was returning 403 when credentials were
+  present but invalid, which left the browser stuck showing "forbidden" without
+  re-prompting. Now missing OR invalid credentials → 401 + WWW-Authenticate;
+  403 is reserved for valid-credentials-but-insufficient-mode.
+- **Why**: the Basic Auth flow re-prompts only on 401; 403 tells the browser the
+  credential is simply not allowed and it won't ask again.
+- **Tested**: live workerbase.org — wrong secret → 401, correct → 200.
+
 ### 2027-01-01 — Fix: ACL dirs must be web-server readable
 - **What**: `challenge.php` created ACL dirs with mode 0770 (→0750), which — when
   run as root — blocked the `www-data` web server from reading grants (live site

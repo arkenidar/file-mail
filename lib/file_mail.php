@@ -151,22 +151,40 @@ function file_mail_can(string $side, string $peer, string $ability): bool {
     return false;
 }
 
-/** Gate: 401 if unauthenticated, 403 if authenticated-but-not-allowed. */
+/**
+ * Gate access to $peer on $side. Returns 401 (and challenges) when credentials
+ * are missing or invalid so the browser re-prompts; returns 403 only when the
+ * credentials are valid but the grant's mode doesn't include $ability.
+ */
 function file_mail_require_ability(string $side, string $peer, string $ability): void {
-    if (file_mail_can($side, $peer, $ability)) {
-        return;
+    $grant = null;
+    if (file_mail_valid_id($peer)) {
+        $creds = file_mail_basic_credentials();
+        if ($creds && file_mail_valid_id($creds[0])) {
+            $g = file_mail_grant($side, $peer, $creds[0]);
+            if ($g && isset($g['secret']) && password_verify($creds[1], (string) $g['secret'])) {
+                $grant = $g;
+            }
+        }
     }
-    $creds = file_mail_basic_credentials();
-    if (!$creds) {
+
+    if (!$grant) {
         header('WWW-Authenticate: Basic realm="file-mail"');
         http_response_code(401);
-        $err = 'unauthorized';
-    } else {
-        http_response_code(403);
-        $err = 'forbidden';
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+        exit;
     }
+
+    $access = $grant['access'] ?? '';
+    $allowed = ($ability === 'r') ? ($access === 'r' || $access === 'rw') : ($access === 'rw');
+    if ($allowed) {
+        return;
+    }
+
+    http_response_code(403);
     header('Content-Type: application/json');
-    echo json_encode(['ok' => false, 'error' => $err]);
+    echo json_encode(['ok' => false, 'error' => 'forbidden']);
     exit;
 }
 

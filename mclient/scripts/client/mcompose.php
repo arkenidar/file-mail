@@ -1,9 +1,9 @@
 <?php
 // file-mail compose/upload UI — separate from mdisplay.php (message showing).
 // Target message-directory is given by ?dir= (relative to mclient/clients).
-header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
-header('Expires: 0');
+header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
 $dir = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '0/send/draft/hello';
 ?>

@@ -122,6 +122,18 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 7: documentation + final verification
+- **What**: rewrote the README (structure tree, Data, Authorization, Installation)
+  to describe the challenge/ACL model, the `data.php` gateway, per-side ACLs and
+  the `--client/--server/--seed/--relay` installer; documented design rationale
+  in `HISTORY.md`.
+- **Why**: every design choice (filesystem-as-ACL, per-side ACL, r/rw modes,
+  private-by-default, fpassthru+Range, multi-mode install) now has a recorded
+  reason, not just a description.
+- **Tested**: `php -l` across all PHP files; consolidated smoke test (client
+  viewer→gateway→content, compose upload, relay round-trip, static `/clients/…`
+  blocked).
+
 ### 2027-01-01 — Stage 6: server (relay) gateways
 - **What**: implemented the previously-empty `mserver/scripts/server/upload.php`
   (write to the relay, requires `rw` on the target peer) and `download.php`

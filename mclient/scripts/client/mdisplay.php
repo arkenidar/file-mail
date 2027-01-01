@@ -294,6 +294,11 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                         : 'no changes (' + new Date().toLocaleTimeString() + ')';
 
                     syncMarkdown(data.files);
+
+                    // a newly-added file may be referenced by any markdown → re-render to sync references
+                    if (events.some(function (e) { return e.indexOf('new: ') === 0; })) {
+                        refreshMarkdown();
+                    }
                 })
                 .catch(function () { status.textContent = 'polling error'; });
         }

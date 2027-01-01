@@ -106,8 +106,14 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     var v = el.getAttribute(attr) || '';
                     if (/^(https?:|mailto:|javascript:|data:|\/|#)/.test(v)) return;
                     var name = v.split('?')[0].split('#')[0].replace(/^\.\//, '');
-                    if (Object.prototype.hasOwnProperty.call(mtimes, name) && v.indexOf('?v=') === -1) {
-                        el.setAttribute(attr, v + (v.indexOf('?') === -1 ? '?' : '&') + 'v=' + mtimes[name]);
+                    if (Object.prototype.hasOwnProperty.call(mtimes, name)) {
+                        if (v.indexOf('?v=') === -1) {
+                            el.setAttribute(attr, v + (v.indexOf('?') === -1 ? '?' : '&') + 'v=' + mtimes[name]);
+                        }
+                        el.classList.remove('broken');
+                    } else if (name.indexOf('/') === -1) {
+                        // same-directory reference to a missing file → mark broken
+                        el.classList.add('broken');
                     }
                 });
             });

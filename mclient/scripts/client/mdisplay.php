@@ -63,7 +63,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                 $filePath = $realDir . '/' . $file;
                 if (is_file($filePath)) {
                     $v = filemtime($filePath);
-                    echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "'><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
+                    echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "' data-mtime='$v'><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
                     $href = '/mclient/scripts/client/mdisplay.php?dir=' . $subRel;
@@ -131,10 +131,6 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         var ul = document.getElementById('file-list');
         var status = document.getElementById('poll-status');
         var dir = <?php echo json_encode($rel); ?>;
-        var prev = {};
-        Object.keys(window.__fileMailMtimes || {}).forEach(function (name) {
-            prev[name] = window.__fileMailMtimes[name];
-        });
 
         function escapeHtml(s) {
             return String(s).replace(/[&<>"']/g, function (c) {
@@ -198,43 +194,57 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                     data.files.forEach(function (f) { if (f.type === 'file') current[f.name] = f; });
 
                     var events = [];
+
+                    // per-item diff against the DOM (persistent state)
                     Array.prototype.forEach.call(ul.querySelectorAll('li[data-name]'), function (li) {
-                        li.classList.remove('new', 'updated', 'removed');
-                        badge(li, '', '');
+                        var name = li.getAttribute('data-name');
+                        var f = current[name];
+                        if (!f) {
+                            // deleted: mark removed once, then persist it
+                            if (!li.classList.contains('removed')) {
+                                li.classList.remove('new', 'updated');
+                                li.classList.add('removed');
+                                badge(li, 'removed', 'removed');
+                                events.push('removed: ' + name);
+                            }
+                        } else {
+                            var wasRemoved = li.classList.contains('removed');
+                            var mtime = parseInt(li.getAttribute('data-mtime'), 10) || 0;
+                            if (wasRemoved || mtime !== f.mtime) {
+                                // updated (or re-appeared after deletion)
+                                li.classList.remove('removed');
+                                li.classList.add('updated');
+                                li.setAttribute('data-mtime', f.mtime);
+                                var a = li.querySelector('a');
+                                if (a) a.setAttribute('href', escapeHtml(name) + '?v=' + f.mtime);
+                                badge(li, 'updated', 'updated');
+                                events.push('updated: ' + name);
+                                window.__fileMailMtimes = window.__fileMailMtimes || {};
+                                window.__fileMailMtimes[name] = f.mtime;
+                                reloadMedia(name, f.mtime);
+                            } else {
+                                li.classList.remove('new', 'updated', 'removed');
+                                badge(li, '', '');
+                            }
+                        }
                     });
 
-                    for (var name in prev) {
-                        if (!(name in current)) {
-                            var li = findLi(name);
-                            if (li) { li.classList.add('removed'); badge(li, 'removed', 'removed'); }
-                            events.push('removed: ' + name);
-                        }
-                    }
+                    // add brand-new rows
                     for (var name in current) {
-                        var f = current[name];
-                        var li = findLi(name);
-                        if (!li) {
-                            li = document.createElement('li');
+                        if (!findLi(name)) {
+                            var f = current[name];
+                            var li = document.createElement('li');
                             li.setAttribute('data-name', name);
+                            li.setAttribute('data-mtime', f.mtime);
                             li.innerHTML = '<a href="' + escapeHtml(name) + '?v=' + f.mtime + '">' + escapeHtml(name) + '</a><span class="badge"></span>';
                             li.classList.add('new');
                             badge(li, 'new', 'new');
                             ul.appendChild(li);
                             events.push('new: ' + name);
-                        } else if (prev[name] !== f.mtime) {
-                            li.classList.add('updated');
-                            var a = li.querySelector('a');
-                            if (a) a.setAttribute('href', escapeHtml(name) + '?v=' + f.mtime);
-                            badge(li, 'updated', 'updated');
-                            events.push('updated: ' + name);
                             window.__fileMailMtimes = window.__fileMailMtimes || {};
                             window.__fileMailMtimes[name] = f.mtime;
-                            reloadMedia(name, f.mtime);
                         }
                     }
-
-                    prev = {};
-                    for (var name in current) prev[name] = current[name].mtime;
 
                     status.textContent = events.length
                         ? events.join(' · ') + '  (' + new Date().toLocaleTimeString() + ')'

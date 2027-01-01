@@ -122,6 +122,17 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 2: challenge grant manager script
+- **What**: added `scripts/challenge.php` to create/update, revoke and list the
+  per-side ACL grant files (`mclient/acl/<peer>/<accessor>` or `mserver/…`).
+  It generates a random secret, prints it exactly once, and stores only its
+  bcrypt hash with the access mode (`r`/`rw`).
+- **Why**: grants live in the filesystem, so a small CLI is the natural admin
+  surface; printing the secret once enforces "if the challenger knows it, granted"
+  (the hash alone is useless if leaked).
+- **Tested**: `php -l`; create → list → delete → list (full round-trip) and
+  confirmed the stored secret is a bcrypt hash, not plaintext.
+
 ### 2027-01-01 — Stage 1: shared ACL manager library
 - **What**: added `lib/file_mail.php` (config, data-dir, Basic Auth, filesystem
   grant lookup, `r`/`rw` ability checks, path resolution, MIME + Range-aware

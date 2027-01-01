@@ -122,6 +122,16 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 3: client read gateway (data.php)
+- **What**: added `mclient/scripts/client/data.php` — the read gateway. It
+  requires the `r` ability on the accessed peer, validates the path within the
+  mail tree, then streams via `fpassthru()` with HTTP `Range`/`206` support.
+- **Why**: this is the only HTTP path to message content (the data tree is
+  outside the docroot), so `no-access otherwise` is structural. `fpassthru`
+  keeps memory flat for large audio/images; `Range` enables media seeking.
+- **Tested**: `php -l`; unauthenticated → 401; valid grant → 200 + correct
+  content; `Range: bytes=0-9` → 206; path traversal → 404.
+
 ### 2027-01-01 — Stage 2: challenge grant manager script
 - **What**: added `scripts/challenge.php` to create/update, revoke and list the
   per-side ACL grant files (`mclient/acl/<peer>/<accessor>` or `mserver/…`).

@@ -4,24 +4,28 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
+require_once dirname(__DIR__, 3) . '/lib/file_mail.php';
+
 $rel = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '';
 
 // URL-prefix-agnostic paths: work under /mclient/…, at the site root, or any prefix.
 $scriptUrl = isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] !== ''
     ? $_SERVER['SCRIPT_NAME']
     : '/mclient/scripts/client/mdisplay.php';
-$scriptDirUrl = rtrim(dirname($scriptUrl), '/');                          // …/scripts/client
-$clientsUrl = rtrim(dirname(dirname($scriptDirUrl)), '/') . '/clients';   // …/clients
+$scriptDirUrl = rtrim(dirname($scriptUrl), '/');   // …/scripts/client
+$gatewayUrl = $scriptDirUrl . '/data.php';         // read gateway for message files
 
-$base = dirname(__DIR__, 2) . '/clients'; // <repo>/mclient/clients
-$realBase = realpath($base);
-$realDir = ($rel === '') ? $realBase : realpath($base . '/' . $rel);
-if ($realBase === false || $realDir === false || strpos($realDir . '/', $realBase . '/') !== 0) {
-    $realDir = $realBase; // invalid dir → fall back to the mail root
-    $rel = '';
+// Authorization: viewing a peer's mailbox requires the "r" ability on that peer.
+$peer = file_mail_peer($rel);
+file_mail_require_ability('mclient', $peer, 'r');
+
+$realDir = file_mail_resolve(file_mail_mail_root('mclient'), $rel);
+if ($realDir === null || !is_dir($realDir)) {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=UTF-8');
+    echo 'directory not found';
+    exit;
 }
-
-$urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -30,7 +34,6 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>message-display</title>
-    <base href="<?php echo htmlspecialchars($urlPath, ENT_QUOTES); ?>">
     <style>
         li.new { background: #d4edda; }
         li.updated { background: #fff3cd; }
@@ -72,7 +75,8 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
                 $filePath = $realDir . '/' . $file;
                 if (is_file($filePath)) {
                     $v = filemtime($filePath);
-                    echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "' data-mtime='$v'><a href='" . htmlspecialchars($file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
+                    $fileHref = $gatewayUrl . '?f=' . rawurlencode(($rel !== '' ? $rel . '/' : '') . $file) . '&v=' . $v;
+                    echo "<li data-name='" . htmlspecialchars($file, ENT_QUOTES) . "' data-mtime='$v'><a href='" . htmlspecialchars($fileHref, ENT_QUOTES) . "'>" . htmlspecialchars($file, ENT_QUOTES) . "</a><span class='badge'></span></li>\n";
                 } else if (is_dir($filePath)) {
                     $subRel = ($rel === '') ? $file : $rel . '/' . $file;
                     $href = $scriptDirUrl . '/mdisplay.php?dir=' . $subRel;
@@ -94,9 +98,10 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
     echo "<h3>Markdown Files</h3><ul id='markdown-list'>";
     foreach ($md_files as $md_file) {
         $v = filemtime($realDir . '/' . $md_file);
+        $mdHref = $gatewayUrl . '?f=' . rawurlencode(($rel !== '' ? $rel . '/' : '') . $md_file) . '&v=' . $v;
         echo "<li data-md='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-mtime='$v'>"
-           . "<a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>"
-           . "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'></div>"
+           . "<a href='" . htmlspecialchars($mdHref, ENT_QUOTES) . "'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>"
+           . "<div class='markdown-url' data-fname='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-url='" . htmlspecialchars($mdHref, ENT_QUOTES) . "'></div>"
            . "</li>\n";
     }
     echo "</ul>";
@@ -135,19 +140,26 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
     </script>
 
     <script>
+    window.__fileMailDir = <?php echo json_encode($rel); ?>;
+    window.__fileMailGateway = <?php echo json_encode($gatewayUrl); ?>;
+    window.__fileMailGwUrl = function (name, mtime) {
+        var u = window.__fileMailGateway + '?f=' + encodeURIComponent((window.__fileMailDir ? window.__fileMailDir + '/' : '') + name);
+        if (mtime != null) u += '&v=' + mtime;
+        return u;
+    };
     window.__fileMailMtimes = <?php echo json_encode($mtimeMap, JSON_UNESCAPED_SLASHES); ?>;
     (function () {
         function bust(node) {
             var mtimes = window.__fileMailMtimes || {};
             ['href', 'src'].forEach(function (attr) {
                 Array.prototype.forEach.call(node.querySelectorAll('[' + attr + ']'), function (el) {
+                    if (el.dataset.fname) return; // already processed
                     var v = el.getAttribute(attr) || '';
                     if (/^(https?:|mailto:|javascript:|data:|\/|#)/.test(v)) return;
                     var name = v.split('?')[0].split('#')[0].replace(/^\.\//, '');
+                    el.dataset.fname = name;
                     if (Object.prototype.hasOwnProperty.call(mtimes, name)) {
-                        if (v.indexOf('?v=') === -1) {
-                            el.setAttribute(attr, v + (v.indexOf('?') === -1 ? '?' : '&') + 'v=' + mtimes[name]);
-                        }
+                        el.setAttribute(attr, window.__fileMailGwUrl(name, mtimes[name]));
                         el.classList.remove('broken');
                     } else if (name.indexOf('/') === -1) {
                         // same-directory reference to a missing file → mark broken
@@ -194,9 +206,9 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
         function refreshMarkdown() {
             var mtimes = window.__fileMailMtimes || {};
             document.querySelectorAll('.markdown-url').forEach(function (d) {
-                var name = (d.getAttribute('data-url') || '').split('?')[0].replace(/^\.\//, '');
+                var name = d.dataset.fname || '';
                 if (Object.prototype.hasOwnProperty.call(mtimes, name)) {
-                    d.setAttribute('data-url', name + '?v=' + mtimes[name]);
+                    d.setAttribute('data-url', window.__fileMailGwUrl(name, mtimes[name]));
                 }
             });
             document.querySelectorAll('.markdown-to-html').forEach(function (d) { d.remove(); });
@@ -208,22 +220,18 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
             document.querySelectorAll('.markdown-to-html').forEach(function (container) {
                 // media elements → live-reload their source
                 container.querySelectorAll('img[src], audio[src], video[src], source[src]').forEach(function (el) {
-                    var src = el.getAttribute('src') || '';
-                    var base = src.split('?')[0].split('#')[0].replace(/^\.\//, '');
-                    if (base === name) {
-                        el.setAttribute('src', base + '?v=' + mtime);
+                    if (el.dataset.fname === name) {
+                        el.setAttribute('src', window.__fileMailGwUrl(name, mtime));
                         el.classList.remove('broken');
                         if (el.tagName === 'SOURCE' && el.parentElement && typeof el.parentElement.load === 'function') {
                             el.parentElement.load();
                         }
                     }
                 });
-                // links to the file → refresh their cache-buster
+                // links to the file → refresh their URL
                 container.querySelectorAll('a[href]').forEach(function (el) {
-                    var href = el.getAttribute('href') || '';
-                    var base = href.split('?')[0].split('#')[0].replace(/^\.\//, '');
-                    if (base === name) {
-                        el.setAttribute('href', base + '?v=' + mtime);
+                    if (el.dataset.fname === name) {
+                        el.setAttribute('href', window.__fileMailGwUrl(name, mtime));
                         el.classList.remove('broken');
                     }
                 });
@@ -233,9 +241,7 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
         function markBroken(name) {
             document.querySelectorAll('.markdown-to-html').forEach(function (container) {
                 container.querySelectorAll('img[src], audio[src], video[src], source[src], a[href]').forEach(function (el) {
-                    var v = el.getAttribute('src') || el.getAttribute('href') || '';
-                    var base = v.split('?')[0].split('#')[0].replace(/^\.\//, '');
-                    if (base === name) {
+                    if (el.dataset.fname === name) {
                         el.classList.add('broken');
                     }
                 });
@@ -269,7 +275,7 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
                     var li = document.createElement('li');
                     li.setAttribute('data-md', name);
                     li.setAttribute('data-mtime', f.mtime);
-                    li.innerHTML = '<a href="' + escapeHtml(name) + '?v=' + f.mtime + '">' + escapeHtml(name) + '</a><br><div class="markdown-url" data-url="' + escapeHtml(name) + '?v=' + f.mtime + '"></div>';
+                    li.innerHTML = '<a href="' + escapeHtml(window.__fileMailGwUrl(name, f.mtime)) + '">' + escapeHtml(name) + '</a><br><div class="markdown-url" data-fname="' + escapeHtml(name) + '" data-url="' + escapeHtml(window.__fileMailGwUrl(name, f.mtime)) + '"></div>';
                     mdList.appendChild(li);
                     changed = true;
                 }
@@ -320,7 +326,7 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
                                 li.classList.add('updated');
                                 li.setAttribute('data-mtime', f.mtime);
                                 var a = li.querySelector('a');
-                                if (a) a.setAttribute('href', escapeHtml(name) + '?v=' + f.mtime);
+                                if (a) a.setAttribute('href', window.__fileMailGwUrl(name, f.mtime));
                                 badge(li, 'updated', 'updated');
                                 events.push('updated: ' + name);
                                 window.__fileMailMtimes = window.__fileMailMtimes || {};
@@ -340,7 +346,7 @@ $urlPath = $clientsUrl . ($rel !== '' ? '/' . $rel : '') . '/';
                             var li = document.createElement('li');
                             li.setAttribute('data-name', name);
                             li.setAttribute('data-mtime', f.mtime);
-                            li.innerHTML = '<a href="' + escapeHtml(name) + '?v=' + f.mtime + '">' + escapeHtml(name) + '</a><span class="badge"></span>';
+                            li.innerHTML = '<a href="' + escapeHtml(window.__fileMailGwUrl(name, f.mtime)) + '">' + escapeHtml(name) + '</a><span class="badge"></span>';
                             li.classList.add('new');
                             badge(li, 'new', 'new');
                             ul.appendChild(li);

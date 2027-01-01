@@ -122,6 +122,22 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 4: client frontends + listing gated and gateway-routed
+- **What**: `mdisplay.php`, `mcompose.php` and `list.php` now require the
+  `r`/`rw` ability on the accessed peer (private-by-default listing). The viewer
+  no longer uses a `<base href>`; every file link and markdown `data-url` is an
+  explicit `data.php?f=…&v=…` gateway URL, and the client JS (`bust`,
+  `refreshMarkdown`, `reloadMedia`, `markBroken`, `syncMarkdown`, `poll`) was
+  switched to a `data-fname` identity + a shared `__fileMailGwUrl` helper so the
+  rendered markdown's relative media/links are rewritten to the gateway.
+- **Why**: once data moves out of the docroot (Stage 5), the gateway URL is the
+  only correct address for content; `data-fname` decouples element identity from
+  URL parsing so re-renders/reloads stay idempotent.
+- **Tested**: `php -l` on all three; no-auth → 401 for all three; with a grant →
+  200; HTML contains `data.php?f=…` gateway URLs and no `<base>`. (Browser
+  end-to-end auth-cache propagation to `fetch()` is standard browser behavior,
+  not exercisable via headless URL-userinfo.)
+
 ### 2027-01-01 — Stage 3: client read gateway (data.php)
 - **What**: added `mclient/scripts/client/data.php` — the read gateway. It
   requires the `r` ability on the accessed peer, validates the path within the

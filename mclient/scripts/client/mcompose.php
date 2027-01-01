@@ -5,7 +5,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
+require_once dirname(__DIR__, 3) . '/lib/file_mail.php';
+
 $dir = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '0/send/draft/hello';
+
+// Authorization: the compose UI is the write surface — requires "rw" on the peer.
+file_mail_require_ability('mclient', file_mail_peer($dir), 'rw');
 
 $scriptUrl = isset($_SERVER['SCRIPT_NAME']) && $_SERVER['SCRIPT_NAME'] !== ''
     ? $_SERVER['SCRIPT_NAME']

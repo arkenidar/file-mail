@@ -5,12 +5,16 @@ header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 header('Content-Type: application/json');
 
+require_once dirname(__DIR__, 3) . '/lib/file_mail.php';
+
 $rel = isset($_GET['dir']) ? trim($_GET['dir'], '/') : '';
 
-$base = dirname(__DIR__, 2) . '/clients'; // <repo>/mclient/clients
-$realBase = realpath($base);
-$realDir = ($rel === '') ? $realBase : realpath($base . '/' . $rel);
-if ($realBase === false || $realDir === false || strpos($realDir . '/', $realBase . '/') !== 0) {
+// Authorization: listing a peer's mailbox requires the "r" ability on that peer.
+$peer = file_mail_peer($rel);
+file_mail_require_ability('mclient', $peer, 'r');
+
+$realDir = file_mail_resolve(file_mail_mail_root('mclient'), $rel);
+if ($realDir === null || !is_dir($realDir)) {
     echo json_encode(['ok' => false, 'error' => 'invalid directory']);
     exit;
 }

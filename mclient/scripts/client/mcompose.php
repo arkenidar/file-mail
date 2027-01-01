@@ -18,6 +18,13 @@ $scriptDirUrl = rtrim(dirname($scriptUrl), '/'); // …/scripts/client
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>file-mail compose</title>
+    <style>
+        /* hold-to-talk button: keep its label from being selected/highlighted while holding */
+        #ptt-button {
+            -webkit-user-select: none;
+            user-select: none;
+        }
+    </style>
 
     <!-- shared mic-rec library, reused via http links (GitHub Pages) -->
     <script src="https://arkenidar.github.io/w3-mic-rec/mic-recorder.js"></script>

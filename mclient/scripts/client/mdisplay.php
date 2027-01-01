@@ -166,15 +166,26 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
         }
 
         function reloadMedia(name, mtime) {
-            document.querySelectorAll('img[src], audio[src], video[src], source[src]').forEach(function (el) {
-                var src = el.getAttribute('src') || '';
-                var base = src.split('?')[0].split('#')[0].replace(/^\.\//, '');
-                if (base === name) {
-                    el.setAttribute('src', base + '?v=' + mtime);
-                    if (el.tagName === 'SOURCE' && el.parentElement && typeof el.parentElement.load === 'function') {
-                        el.parentElement.load();
+            document.querySelectorAll('.markdown-to-html').forEach(function (container) {
+                // media elements → live-reload their source
+                container.querySelectorAll('img[src], audio[src], video[src], source[src]').forEach(function (el) {
+                    var src = el.getAttribute('src') || '';
+                    var base = src.split('?')[0].split('#')[0].replace(/^\.\//, '');
+                    if (base === name) {
+                        el.setAttribute('src', base + '?v=' + mtime);
+                        if (el.tagName === 'SOURCE' && el.parentElement && typeof el.parentElement.load === 'function') {
+                            el.parentElement.load();
+                        }
                     }
-                }
+                });
+                // links to the file → refresh their cache-buster
+                container.querySelectorAll('a[href]').forEach(function (el) {
+                    var href = el.getAttribute('href') || '';
+                    var base = href.split('?')[0].split('#')[0].replace(/^\.\//, '');
+                    if (base === name) {
+                        el.setAttribute('href', base + '?v=' + mtime);
+                    }
+                });
             });
         }
 

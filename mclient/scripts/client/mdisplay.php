@@ -82,19 +82,16 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
     $md_files = array_filter($files, function ($file) {
         return pathinfo($file, PATHINFO_EXTENSION) === 'md';
     });
-    if (!empty($md_files)) {
-        echo "<h3>Markdown Files</h3><ul>";
-        echo "<script src='https://arkenidar.com/app/lib/html-markdown/markdown.js'></script>";
-        foreach ($md_files as $md_file) {
-            $v = filemtime($realDir . '/' . $md_file);
-            echo "<li><a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>\n";
-            echo "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'></div>\n";
-            echo "</li>\n";
-        }
-        echo "</ul>";
-    } else {
-        echo "<p>No Markdown files found in the directory.</p>";
+    echo "<h3>Markdown Files</h3><ul id='markdown-list'>";
+    echo "<script src='https://arkenidar.com/app/lib/html-markdown/markdown.js'></script>";
+    foreach ($md_files as $md_file) {
+        $v = filemtime($realDir . '/' . $md_file);
+        echo "<li data-md='" . htmlspecialchars($md_file, ENT_QUOTES) . "' data-mtime='$v'>"
+           . "<a href='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'>" . htmlspecialchars($md_file, ENT_QUOTES) . "</a><br>"
+           . "<div class='markdown-url' data-url='" . htmlspecialchars($md_file, ENT_QUOTES) . "?v=$v'></div>"
+           . "</li>\n";
     }
+    echo "</ul>";
     ?>
 
     <script>
@@ -185,6 +182,52 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
             });
         }
 
+        function syncMarkdown(files) {
+            var mdList = document.getElementById('markdown-list');
+            if (!mdList) return;
+            var mdCurrent = {};
+            files.forEach(function (f) {
+                if (f.type === 'file' && /\.md$/i.test(f.name)) mdCurrent[f.name] = f;
+            });
+
+            var changed = false;
+
+            // remove deleted .md entries
+            Array.prototype.forEach.call(mdList.querySelectorAll('li[data-md]'), function (li) {
+                var name = li.getAttribute('data-md');
+                if (!(name in mdCurrent)) { li.remove(); changed = true; }
+            });
+
+            // add new .md entries
+            for (var name in mdCurrent) {
+                var found = null;
+                Array.prototype.forEach.call(mdList.querySelectorAll('li[data-md]'), function (li) {
+                    if (li.getAttribute('data-md') === name) found = li;
+                });
+                if (!found) {
+                    var f = mdCurrent[name];
+                    var li = document.createElement('li');
+                    li.setAttribute('data-md', name);
+                    li.setAttribute('data-mtime', f.mtime);
+                    li.innerHTML = '<a href="' + escapeHtml(name) + '?v=' + f.mtime + '">' + escapeHtml(name) + '</a><br><div class="markdown-url" data-url="' + escapeHtml(name) + '?v=' + f.mtime + '"></div>';
+                    mdList.appendChild(li);
+                    changed = true;
+                }
+            }
+
+            // detect updated .md entries
+            Array.prototype.forEach.call(mdList.querySelectorAll('li[data-md]'), function (li) {
+                var name = li.getAttribute('data-md');
+                var f = mdCurrent[name];
+                if (f && parseInt(li.getAttribute('data-mtime'), 10) !== f.mtime) {
+                    li.setAttribute('data-mtime', f.mtime);
+                    changed = true;
+                }
+            });
+
+            if (changed) refreshMarkdown();
+        }
+
         function poll() {
             fetch('/mclient/scripts/client/list.php?dir=' + encodeURI(dir), { cache: 'no-store' })
                 .then(function (r) { return r.json(); })
@@ -250,9 +293,7 @@ $urlPath = '/mclient/clients' . ($rel !== '' ? '/' . $rel : '') . '/';
                         ? events.join(' · ') + '  (' + new Date().toLocaleTimeString() + ')'
                         : 'no changes (' + new Date().toLocaleTimeString() + ')';
 
-                    if (events.some(function (e) { return /\.md$/i.test((e.split(': ')[1] || '')); })) {
-                        refreshMarkdown();
-                    }
+                    syncMarkdown(data.files);
                 })
                 .catch(function () { status.textContent = 'polling error'; });
         }

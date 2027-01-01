@@ -1,0 +1,135 @@
+# file-mail — History Log & Diary
+
+This is the running **history-log-diary**: what was done, and *why* (the
+rationale/reasons behind every design choice). Newest diary entries go at the
+top of the Diary section; the Retrospective section covers earlier work.
+
+## Design decisions & rationale
+
+### Server-agnostic PHP (no Apache/nginx/.htaccess)
+- **Choice**: everything is plain PHP; the viewer/composer are query-param pages;
+  auth is done in PHP, not in the web server.
+- **Why**: the app must run identically under Apache, nginx+php-fpm, `php -S`
+  and FrankenPHP without per-server config. `.htaccess`/vhost rewrites were
+  removed because they are non-portable and host-specific.
+
+### "A message = a directory of files"
+- **Choice**: mail is a folder of files (text/markdown, images, audio, …), not a
+  text body.
+- **Why**: it makes file-mail *filesystem-native* — listing, reading and writing
+  map directly onto `scandir`/`fopen`/upload, so no DB is required.
+
+### Code / data separation
+- **Choice**: repo holds only code + `examples/`; runtime data (`config.json`,
+  `mclient/clients`, `mserver/clients`) lives in `<site-root>/data/` outside git.
+- **Why**: deployment data must not be committed or overwritten by upgrades;
+  separating it keeps the repo clean and re-clonable.
+
+### JSON credentials + PHP `password_hash` (no htpasswd)
+- **Choice**: `config.json` holds the credential store; PHP `password_hash`/
+  `password_verify` replace `.htpasswd`.
+- **Why**: a JSON file + PHP is portable across servers, and bcrypt is a
+  well-vetted KDF. No Apache-specific htpasswd tooling.
+
+### HTTP Basic Auth (challenge)
+- **Choice**: the browser's native Basic Auth prompt transports
+  (accessor, secret); the shared secret is stored only as a bcrypt hash.
+- **Why**: zero client-side session logic; works for both HTML forms and
+  `fetch()`; the same secret doubles as a p2p handshake credential and a
+  capability. (HMAC challenge-response postponed — the transport can be swapped
+  later without changing the filesystem model.)
+
+### No-cache headers + mtime cache-busters
+- **Choice**: PHP pages send `no-store`; file/media references carry `?v=<mtime>`.
+- **Why**: live-updating content must never be served stale. The mtime busters
+  make the URL change exactly when the file changes, so browsers re-fetch only
+  when needed.
+
+### Live polling with DOM-as-state diff
+- **Choice**: `list.php` JSON endpoint + a 3s client poller that diffs against
+  persistent `data-name`/`data-mtime` attributes.
+- **Why**: no websockets needed (works under any host); DOM attributes give a
+  durable diff target so deletions/renames/re-uploads are handled idempotently.
+
+### Prefix-agnostic URLs
+- **Choice**: script/clients URLs are derived from `SCRIPT_NAME`, not a hardcoded
+  `/mclient/` prefix; the gateway uses a query param `?f=…`.
+- **Why**: the app must work at `/mclient/…`, at the docroot root
+  (`php -S -t mclient`), or under any prefix, without rewrite rules.
+
+### Deterministic markdown render
+- **Choice**: load `marked` directly and render inline, instead of the external
+  `markdown.js` dynamic-script auto-loader.
+- **Why**: the external loader relied on a dynamically-inserted script's `onload`,
+  which was fragile under caching (markdown would not render on normal loads).
+  Rendering inline makes initial render deterministic.
+
+### Challenge-based filesystem ACL (capabilities)
+- **Choice**: authorization is stored in files: `<data>/<side>/acl/<peer>/<accessor>`
+  → `{ "secret": "<bcrypt>", "access": "r"|"rw" }`.
+- **Why**: the filesystem is already the project's store, so it can also be the
+  ACL store — no DB, no server config. "If the challenger knows the secret, it is
+  granted" is exactly a capability: the secret is a peer-to-peer trust edge.
+
+### Per-side ACL (client vs server)
+- **Choice**: `mclient/acl/…` (mailbox) and `mserver/acl/…` (relay) are separate.
+- **Why**: client-only, server-only and both hosts must be independently
+  configurable and deployable; a server-only relay host needs no client ACL and
+  vice-versa. This is more flexible than a single shared ACL.
+
+### Access modes `r` / `rw`
+- **Choice**: only two modes for now; `r` = read + list, `rw` = read + list + write.
+- **Why**: minimal and clear; listing is part of `r` (reading a directory). Finer
+  scopes can be added later because ability strings are forward-compatible.
+
+### Private-by-default data
+- **Choice**: data files live OUTSIDE the HTTP docroot; they are reached only
+  through the PHP gateways (`data.php`, `list.php`, `upload.php`).
+- **Why**: with no static URL to the data, there is no path that bypasses the
+  ACL — "no-access otherwise" is guaranteed structurally, not by convention.
+
+### `fpassthru()` + HTTP Range streaming
+- **Choice**: the read gateway opens `fopen('rb')` and streams via `fpassthru()`
+  (or a bounded loop for `206` ranges).
+- **Why**: constant memory for multi-MB audio/images, and `Range` support lets
+  `<audio>`/`<video>` seek. `fpassthru` also never executes file content, so it is
+  safe for arbitrary bytes.
+
+### Multi-mode install (client / server / both)
+- **Choice**: `install.sh --client|--server|(both)` sets up only the relevant
+  trees; `config.json` records `mode` + `relay`.
+- **Why**: one codebase, three deployment topologies (a server-only relay between
+  two client-only hosts, or an all-in-one host).
+
+## Retrospective (prior milestones)
+
+- **Initial structure** — `mclient/` (browser client) + `mserver/` (relay) +
+  `scripts/`; message-as-directory model (`mail-file.md` notes).
+- **Server-agnostic refactor** — removed `.htaccess`/vhost; moved the viewer to a
+  `?dir=` query-param page; PHP Basic Auth via `auth.php` + `config.json`.
+- **Data separation** — runtime data to `<site-root>/data/` via gitignored
+  symlinks; `install.sh` (+`--seed`) applies optional `examples/`.
+- **JSON creds store** — `scripts/user.php` (PHP `password_hash`) replaced
+  `.htpasswd`.
+- **Caching** — `no-cache` headers + mtime cache-busters on listing, `.md`
+  fetches and rendered references.
+- **Live polling** — `list.php` JSON + 3s poller; DOM-as-state diff; `new`/
+  `updated`/`removed` visual states; live-reloading media; broken-reference marking.
+- **Cross-links** — `mdisplay.php` ⇄ `mcompose.php` with readable `?dir=` URLs.
+- **Prefix-agnostic + deterministic markdown** — `SCRIPT_NAME`-derived URLs;
+  inline `marked` render replacing `markdown.js` auto-loader.
+- **No-cache header hardening** — canonical `Cache-Control` + past-date `Expires`.
+
+## Diary
+
+### 2027-01-01 — Stage 1: shared ACL manager library
+- **What**: added `lib/file_mail.php` (config, data-dir, Basic Auth, filesystem
+  grant lookup, `r`/`rw` ability checks, path resolution, MIME + Range-aware
+  `fpassthru` streaming); turned `mclient/scripts/client/auth.php` into a thin
+  shim; migrated `upload.php` to require the `rw` ability on the target peer;
+  updated `config.example.json` to `data_dir`/`mode`/`relay`.
+- **Why**: this is the foundation ("front-access-manager") that every later
+  gateway and page builds on; centralizing the manager in `lib/` keeps it shared
+  between client and server without coupling them.
+- **Tested**: `php -l` on `lib/file_mail.php`, `auth.php`, `upload.php`.
+

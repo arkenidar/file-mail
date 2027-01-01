@@ -19,7 +19,7 @@ header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
 const FIELD = 'file';
 const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB
-const MAIL_ROOT = __DIR__ . '/../../clients'; // repo/mclient/clients (portable)
+// Mail-tree root is now derived via file_mail_mail_root('mclient') from lib/file_mail.php.
 
 // Server-executable / Apache-config file extensions: uploading these into the
 // docroot would let them be executed or interpreted if later requested.
@@ -31,12 +31,21 @@ function fail(int $status, string $message): void {
     exit;
 }
 
-require_once __DIR__ . '/auth.php';
-file_mail_require_auth();
+require_once dirname(__DIR__, 3) . '/lib/file_mail.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail(405, 'POST only');
 }
+
+// Resolve the target directory and enforce authorization BEFORE any file is
+// processed: a request must be allowed to write before we accept its data.
+$rel = isset($_POST['dir']) ? trim($_POST['dir']) : '';
+if ($rel === '' || strpos($rel, "\0") !== false) {
+    fail(400, 'missing or invalid dir');
+}
+$peer = file_mail_peer($rel);
+file_mail_require_ability('mclient', $peer, 'rw');
+
 if (!isset($_FILES[FIELD])) {
     fail(400, "missing '" . FIELD . "' file field");
 }
@@ -60,19 +69,9 @@ if ($file['size'] <= 0 || $file['size'] > MAX_BYTES) {
 }
 
 // Resolve and validate the target message-directory.
-$rel = isset($_POST['dir']) ? trim($_POST['dir']) : '';
-if ($rel === '' || strpos($rel, "\0") !== false) {
-    fail(400, 'missing or invalid dir');
-}
-
-$realRoot   = realpath(MAIL_ROOT);
-$realTarget = realpath(MAIL_ROOT . '/' . ltrim($rel, '/'));
-
-if ($realRoot === false || $realTarget === false) {
+$realTarget = file_mail_resolve(file_mail_mail_root('mclient'), $rel);
+if ($realTarget === null) {
     fail(404, 'target directory does not exist');
-}
-if (strpos($realTarget . '/', $realRoot . '/') !== 0) {
-    fail(403, 'target directory outside mail tree');
 }
 if (!is_dir($realTarget)) {
     fail(404, 'target is not a directory');

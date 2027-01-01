@@ -1,5 +1,5 @@
 {
-    "users": {
-        "alice": "$2y$10$replace-with-a-real-hash"
-    }
+    "data_dir": "/var/www/workerbase.org/data",
+    "mode": "both",
+    "relay": "https://relay.example.org/mail/"
 }

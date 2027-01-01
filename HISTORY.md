@@ -122,6 +122,16 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 6: server (relay) gateways
+- **What**: implemented the previously-empty `mserver/scripts/server/upload.php`
+  (write to the relay, requires `rw` on the target peer) and `download.php`
+  (read from the relay, requires `r`), both consulting `mserver/acl/<peer>/<accessor>`.
+- **Why**: a server-only host is just this pair of gateways over
+  `mserver/clients/<peer>/receive/…`; the relay enforces server-side policy while
+  staying a "dumb" store-and-forward (no central authority).
+- **Tested**: `php -l`; `download.php` without auth → 401; full upload → download
+  round-trip with a `rw` grant returned the exact bytes.
+
 ### 2027-01-01 — Stage 5: multi-mode install + drop static data exposure
 - **What**: `install.sh` now supports `--client` / `--server` (default both) and
   `--relay=URL`; it writes `config.json {data_dir, mode, relay}`, creates the

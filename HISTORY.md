@@ -122,6 +122,19 @@ top of the Diary section; the Retrospective section covers earlier work.
 
 ## Diary
 
+### 2027-01-01 — Stage 5: multi-mode install + drop static data exposure
+- **What**: `install.sh` now supports `--client` / `--server` (default both) and
+  `--relay=URL`; it writes `config.json {data_dir, mode, relay}`, creates the
+  `mclient/acl/<peer>` + `mserver/acl/<peer>` trees, and **removes** any legacy
+  `mclient/clients` / `mserver/clients` symlinks. Removed `scripts/user.php`
+  (superseded by `challenge.php`); updated `.gitignore`.
+- **Why**: private-by-default is structural — with no symlink into the docroot,
+  there is no static URL to message content. The `mode`/`relay` config enables
+  the three deployment topologies (client-only / server-only / both).
+- **Tested**: `bash -n`; ran `install.sh` on this host (config merged, symlinks
+  removed, acl dirs created); static `/clients/…` now `404`; the gateway still
+  serves with a grant (`200`).
+
 ### 2027-01-01 — Stage 4: client frontends + listing gated and gateway-routed
 - **What**: `mdisplay.php`, `mcompose.php` and `list.php` now require the
   `r`/`rw` ability on the accessed peer (private-by-default listing). The viewer

@@ -1,4 +1,4 @@
-# Runtime mail data — kept out of git (seed/example data lives in examples/).
+# Runtime data — kept out of git.
+# config.json is a gitignored symlink → <site-root>/data/config.json (install.sh).
+# Mail + ACL trees live under <site-root>/data/… and are reached via the PHP gateways only.
 config.json
-mclient/clients
-mserver/clients
